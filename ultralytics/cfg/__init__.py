@@ -330,7 +330,11 @@ def get_cfg(
     # Merge overrides
     if overrides:
         overrides = cfg2dict(overrides)
-        check_dict_alignment(cfg, overrides, allowed_custom_keys={"augmentations", "save_dir", "loss_type"})
+        check_dict_alignment(
+            cfg,
+            overrides,
+            allowed_custom_keys={"augmentations", "save_dir"},
+        )
         cfg = {**cfg, **overrides}  # merge cfg and overrides dicts (prefer overrides)
 
     # Special handling for numeric project/name

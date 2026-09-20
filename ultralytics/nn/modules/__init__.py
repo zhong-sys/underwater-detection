@@ -81,6 +81,7 @@ from .head import (
     OBB26,
     Classify,
     Detect,
+    SBRHDetect,
     LRPCHead,
     Pose,
     Pose26,
@@ -88,21 +89,63 @@ from .head import (
     Segment,
     Segment26,
     SemanticSegment,
+    ResidualTaskAwarePooling,
+    ResidualTaskAwarePoolingV2,
+    TaskDecompDetect,
+    TaskDecompDetectRWPool,
+    TaskDecompDetectRWPoolV2,
+    LocalTaskDecomposition,
+    TaskFeatureBlock,
+    TaskDecompDetectV2,
+    TaskDecompDetectV21,
+    TaskDecompDetectP3Cls,
     WorldDetect,
     YOLOEDetect,
     YOLOESegment,
     YOLOESegment26,
     v10Detect,
 )
+from .sabr import SABR
+from .sabr_head import DetectSABR
 from .dca_conv import DCAConv
+from .uddca import (
+    DualConv,
+    ChannelAttention,
+    DCAConv,
+    CSP_DCAConv,
+    UnderwaterDegradationGate,
+    UDDCAConv,
+    CSP_UDDCAConv,
+)
+from .uddcav2 import UDDCAConvV2, CSP_UDDCAConvV2
 from .dca_conv_v2 import DCAConv_v2
 from .dca_conv_v3 import DCAConv_v3
+from .dca_conv_ca import DCAConv_CA
 from .cgf_neck import CGFusion, MKConv
 from .dcn import CAGDCN
 from .ccfm import CCFM
 from .cs_hfcm import CS_HFCM
 from .msrf import MSRF
 from .lcfe import LCFE
+from .rgfpn import RGFPNFuse
+from .sg_rgcf import SGRGCF
+from .etdconv_trilite import ETDConvTriLite
+from .dysample import DySample
+from .pgsf import PGSF
+from .dgqh import DGQH, Detect_DGQH
+from .rccf import RCCF, RCCF_v2
+from .dcf import DCF
+from .ugff import UGFF
+from .wfae import WFAE
+from .feb import C3k2_FEB, FEBottleneck
+from .nwdc import NWDCDown
+from .sbcf_lite import SBCFLite
+from .pdrf import PDRFLite
+from .srcf import SCCF, SRCF
+from .srcfv2 import SRCFv2
+from .fcwf import FCWF, FixedLowPass
+from .fsd import FSD
+from .asff import ASFF, ASFFHead
 from .transformer import (
     AIFI,
     MLP,
@@ -162,6 +205,8 @@ __all__ = (
     "DeformableTransformerDecoder",
     "DeformableTransformerDecoderLayer",
     "Detect",
+    "DetectSABR",
+    "SBRHDetect",
     "Focus",
     "GhostBottleneck",
     "GhostConv",
@@ -188,6 +233,16 @@ __all__ = (
     "Segment",
     "Segment26",
     "SemanticSegment",
+    "ResidualTaskAwarePooling",
+    "ResidualTaskAwarePoolingV2",
+    "TaskDecompDetect",
+    "TaskDecompDetectRWPool",
+    "TaskDecompDetectRWPoolV2",
+    "LocalTaskDecomposition",
+    "TaskFeatureBlock",
+    "TaskDecompDetectV2",
+    "TaskDecompDetectV21",
+    "TaskDecompDetectP3Cls",
     "SpatialAttention",
     "TorchVision",
     "TransformerBlock",
@@ -199,8 +254,16 @@ __all__ = (
     "YOLOESegment26",
     "v10Detect",
     "DCAConv",
+    "DualConv",
+    "CSP_DCAConv",
+    "UnderwaterDegradationGate",
+    "UDDCAConv",
+    "CSP_UDDCAConv",
+    "UDDCAConvV2",
+    "CSP_UDDCAConvV2",
     "DCAConv_v2",
     "DCAConv_v3",
+    "DCAConv_CA",
     "CGFusion",
     "MKConv",
     "CAGDCN",
@@ -208,4 +271,30 @@ __all__ = (
     "CS_HFCM",
     "MSRF",
     "LCFE",
+    "RGFPNFuse",
+    "SGRGCF",
+    "ETDConvTriLite",
+    "DySample",
+    "PGSF",
+    "DGQH",
+    "Detect_DGQH",
+    "RCCF",
+    "RCCF_v2",
+    "UGFF",
+    "DCF",
+    "WFAE",
+    "C3k2_FEB",
+    "FEBottleneck",
+    "NWDCDown",
+    "SBCFLite",
+    "PDRFLite",
+    "SRCF",
+    "SCCF",
+    "SRCFv2",
+    "FixedLowPass",
+    "FCWF",
+    "FSD",
+    "ASFF",
+    "ASFFHead",
+    "SABR",
 )

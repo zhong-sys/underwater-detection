@@ -1,0 +1,202 @@
+{
+  "device": "cuda:1",
+  "torch": "1.13.1+cu117",
+  "weights": "D:\\yolo-ce\\ultralytics\\runs\\detect\\runs\\train\\baseline_exp_25-109\\weights\\best.pt",
+  "validation_batch": 4,
+  "amp_batch": 2,
+  "cbac_config": {
+    "enabled": true,
+    "lambda": 0.1,
+    "class_balance": false,
+    "start_epoch": 3,
+    "ramp_epochs": 10,
+    "brightness": 0.1,
+    "contrast": 0.1,
+    "saturation": 0.1
+  },
+  "enabled_false_forward_max_abs_diff": 0.0,
+  "enabled_false_loss_max_abs_diff": 0.0,
+  "enabled_false_loss_items_max_abs_diff": 0.0,
+  "enabled_false_criterion": "v8DetectionLoss",
+  "identity_cbac_loss": 1.348427147718212e-08,
+  "identity_detection_loss_max_abs_diff": 0.0,
+  "identity_detection_items_max_abs_diff": 0.0,
+  "identity_positive_count": 621,
+  "correspondence": {
+    "box_anchor_count": 5292,
+    "feature_anchor_count": 5292,
+    "fg_mask_shape": [
+      4,
+      5292
+    ],
+    "target_gt_idx_shape": [
+      4,
+      5292
+    ],
+    "matches": true,
+    "level_feature_shapes": [
+      [
+        4,
+        64,
+        48,
+        84
+      ],
+      [
+        4,
+        64,
+        24,
+        42
+      ],
+      [
+        4,
+        64,
+        12,
+        21
+      ]
+    ]
+  },
+  "appearance_pair": {
+    "criterion": "CBACDetectionLoss",
+    "finite_total": true,
+    "finite_items": true,
+    "lambda_eff": 0.0
+  },
+  "gradient": {
+    "cbac_loss": 0.0004276871623005718,
+    "reference_feature_max_grad": 0.0,
+    "augmented_feature_max_grad": 3.1043688068166375e-05,
+    "classification_branch": [
+      0.014251019805669785,
+      true
+    ],
+    "regression_branch_direct": [
+      0.0,
+      true
+    ],
+    "uddca": [
+      0.019043564796447754,
+      true
+    ],
+    "srcf": [
+      0.0031464991625398397,
+      true
+    ]
+  },
+  "inference": {
+    "base_params": 2649623,
+    "cbac_params": 2649623,
+    "parameter_count_equal": true,
+    "default_output_max_abs_diff": 0.0,
+    "base_output_type": "tuple",
+    "base_output_shapes": [
+      [
+        4,
+        8,
+        5292
+      ],
+      {
+        "boxes": [
+          4,
+          64,
+          5292
+        ],
+        "scores": [
+          4,
+          4,
+          5292
+        ],
+        "feats": [
+          [
+            4,
+            64,
+            48,
+            84
+          ],
+          [
+            4,
+            128,
+            24,
+            42
+          ],
+          [
+            4,
+            256,
+            12,
+            21
+          ]
+        ]
+      }
+    ],
+    "cbac_output_shapes": [
+      [
+        4,
+        8,
+        5292
+      ],
+      {
+        "boxes": [
+          4,
+          64,
+          5292
+        ],
+        "scores": [
+          4,
+          4,
+          5292
+        ],
+        "feats": [
+          [
+            4,
+            64,
+            48,
+            84
+          ],
+          [
+            4,
+            128,
+            24,
+            42
+          ],
+          [
+            4,
+            256,
+            12,
+            21
+          ]
+        ]
+      }
+    ]
+  },
+  "amp_step": {
+    "total_loss": 4.42550802230835,
+    "loss_items": [
+      0.6098878383636475,
+      0.7655632495880127,
+      0.8372746706008911
+    ],
+    "all_loss_finite": true,
+    "all_gradient_finite": true,
+    "nonfinite_gradient_names": [],
+    "elapsed_seconds": 0.7080395999999993,
+    "peak_memory_mb": 2949.798828125,
+    "logged_stats": {
+      "train/cbac_loss": 0.0002832617028616369,
+      "train/cbac_lambda_eff": 0.10000000149011612,
+      "train/cbac_weighted_loss": 2.832617064996157e-05
+    }
+  },
+  "amp_baseline_step": {
+    "total_loss": 4.421189308166504,
+    "all_loss_finite": true,
+    "all_gradient_finite": false,
+    "nonfinite_gradient_names": [
+      "model.0.conv.weight"
+    ]
+  },
+  "fp32_step": {
+    "total_loss": 4.405861854553223,
+    "all_loss_finite": true,
+    "all_gradient_finite": true,
+    "nonfinite_gradient_names": []
+  }
+}

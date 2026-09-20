@@ -45,6 +45,8 @@ from ultralytics.nn.modules import (
     Conv2,
     ConvTranspose,
     Detect,
+    DetectSABR,
+    SBRHDetect,
     DWConv,
     DWConvTranspose2d,
     Focus,
@@ -67,6 +69,12 @@ from ultralytics.nn.modules import (
     Segment,
     Segment26,
     SemanticSegment,
+    TaskDecompDetect,
+    TaskDecompDetectRWPool,
+    TaskDecompDetectRWPoolV2,
+    TaskDecompDetectV2,
+    TaskDecompDetectV21,
+    TaskDecompDetectP3Cls,
     TorchVision,
     WorldDetect,
     YOLOEDetect,
@@ -74,8 +82,10 @@ from ultralytics.nn.modules import (
     YOLOESegment26,
     v10Detect,
     DCAConv,
+    CSP_DCAConv,
     DCAConv_v2,
     DCAConv_v3,
+    DCAConv_CA,
     CGFusion,
     MKConv,
     CAGDCN,
@@ -83,6 +93,32 @@ from ultralytics.nn.modules import (
     CS_HFCM,
     MSRF,
     LCFE,
+    RGFPNFuse,
+    SGRGCF,
+    ETDConvTriLite,
+    DySample,
+    PGSF,
+    Detect_DGQH,
+    RCCF,
+    RCCF_v2,
+    UGFF,
+    DCF,
+    WFAE,
+    C3k2_FEB,
+    NWDCDown,
+    SBCFLite,
+    PDRFLite,
+    UDDCAConv,
+    CSP_UDDCAConv,
+    UDDCAConvV2,
+    CSP_UDDCAConvV2,
+    SCCF,
+    SRCF,
+    SRCFv2,
+    FCWF,
+    FSD,
+    ASFF,
+    ASFFHead,
 )
 from ultralytics.utils import DEFAULT_CFG_DICT, LOGGER, SETTINGS, WINDOWS, YAML, colorstr, emojis
 from ultralytics.utils.checks import REMOTE_FILE_PREFIXES, check_file, check_requirements, check_suffix, check_yaml
@@ -92,6 +128,8 @@ from ultralytics.utils.loss import (
     SemanticSegmentationLoss,
     v8ClassificationLoss,
     v8DetectionLoss,
+    v8DetectionLossDGQH,
+    SBRHLoss,
     v8OBBLoss,
     v8PoseLoss,
     v8SegmentationLoss,
@@ -525,15 +563,38 @@ class DetectionModel(BaseModel):
         y[-1] = y[-1][..., i:]  # small
         return y
 
+    def loss(self, batch, preds=None):
+        """Compute the original detection loss or training-only CDPA dual-view loss."""
+        if getattr(self, "criterion", None) is None:
+            self.criterion = self.init_criterion()
+        if self.training and getattr(self.criterion, "cdpa_enabled", False):
+            if preds is not None:
+                raise RuntimeError("CDPA requires compile=False so it can construct one joint reference/degraded forward.")
+            return self.criterion.cdpa_loss(self, batch, epoch=getattr(self, "cdpa_epoch", 0.0))
+        if preds is None:
+            preds = self.forward(batch["img"])
+        head = self.model[-1]
+        if getattr(head, "record_task_stats", False) and hasattr(head, "update_region_stats"):
+            head.update_region_stats(batch)
+        return self.criterion(preds, batch)
+
     def init_criterion(self):
         """Initialize the loss criterion for the DetectionModel."""
-        if isinstance(self.args, dict):
-            loss_type = self.args.get("loss_type", "ciou")
-        else:
-            loss_type = getattr(self.args, "loss_type", "ciou")
         if getattr(self, "end2end", False):
             return E2ELoss(self)
-        return v8DetectionLoss(self, loss_type=loss_type)
+        if getattr(self.model[-1], "uses_dgqh", False):
+            return v8DetectionLossDGQH(self)
+        return v8DetectionLoss(self)
+
+
+class SBRHModel(DetectionModel):
+    """DetectionModel wired to the SBRH-specific shared-assignment loss."""
+
+    def init_criterion(self):
+        """Use SBRHLoss without changing the global DetectionModel criterion."""
+        if getattr(self, "end2end", False):
+            raise ValueError("SBRH requires end2end=False so one shared TAL assignment is used.")
+        return SBRHLoss(self)
 
 
 class OBBModel(DetectionModel):
@@ -1707,6 +1768,7 @@ def parse_model(d, ch, verbose=True):
             C2,
             C2f,
             C3k2,
+            C3k2_FEB,
             RepNCSPELAN4,
             ELAN1,
             ADown,
@@ -1724,6 +1786,12 @@ def parse_model(d, ch, verbose=True):
             SCDown,
             C2fCIB,
             A2C2f,
+            PGSF,
+            NWDCDown,
+            CSP_DCAConv,
+            CSP_UDDCAConv,
+            CSP_UDDCAConvV2,
+            FSD,
         }
     )
     repeat_modules = frozenset(  # modules with 'repeat' arguments
@@ -1733,6 +1801,7 @@ def parse_model(d, ch, verbose=True):
             C2,
             C2f,
             C3k2,
+            C3k2_FEB,
             C2fAttn,
             C3,
             C3TR,
@@ -1743,6 +1812,9 @@ def parse_model(d, ch, verbose=True):
             C2fCIB,
             C2PSA,
             A2C2f,
+            CSP_DCAConv,
+            CSP_UDDCAConv,
+            CSP_UDDCAConvV2,
         }
     )
     for i, (f, n, m, args) in enumerate(d["backbone"] + d["head"]):  # from, number, module, args
@@ -1794,9 +1866,31 @@ def parse_model(d, ch, verbose=True):
             args = [ch[f]]
         elif m is Concat:
             c2 = sum(ch[x] for x in f)
+        elif m in {SRCF, SRCFv2, SCCF}:
+            if not isinstance(f, list) or len(f) != 2:
+                raise ValueError(f"{m.__name__} expects exactly two input layers, but received from={f}.")
+            c_high, c_low = (ch[x] for x in f)
+            args = [c_high, c_low, *args]
+            c2 = c_high + c_low
+        elif m is FCWF:
+            if not isinstance(f, list) or len(f) != 2:
+                raise ValueError(f"FCWF expects exactly two input layers, but received from={f}.")
+            c_high, c_low = (ch[x] for x in f)
+            args = [c_high, c_low, *args]
+            c2 = c_high + c_low
         elif m in frozenset(
             {
                 Detect,
+                DetectSABR,
+                SBRHDetect,
+                TaskDecompDetect,
+                TaskDecompDetectRWPool,
+                TaskDecompDetectRWPoolV2,
+                TaskDecompDetectV2,
+                TaskDecompDetectV21,
+                TaskDecompDetectP3Cls,
+                ASFFHead,
+                Detect_DGQH,
                 WorldDetect,
                 YOLOEDetect,
                 Segment,
@@ -1809,10 +1903,51 @@ def parse_model(d, ch, verbose=True):
                 OBB26,
             }
         ):
+            sabr_levels = None
+            sabr_position = "input"
+            sabr_dilation = 2
+            if m is DetectSABR and len(args) > 1:
+                sabr_levels = args.pop(1)
+            if m is DetectSABR and len(args) > 1:
+                sabr_position = args.pop(1)
+            if m is DetectSABR and len(args) > 1:
+                sabr_dilation = args.pop(1)
             args.extend([reg_max, end2end, [ch[x] for x in f]])
+            if m is DetectSABR:
+                if sabr_levels is not None or sabr_position != "input":
+                    args.append(sabr_levels)
+                if sabr_position != "input":
+                    args.append(sabr_position)
+                if sabr_dilation != 2:
+                    if sabr_levels is None and sabr_position == "input":
+                        args.append(sabr_levels)
+                    if sabr_position == "input":
+                        args.append(sabr_position)
+                    args.append(sabr_dilation)
             if m is Segment or m is YOLOESegment or m is Segment26 or m is YOLOESegment26:
                 args[2] = make_divisible(min(args[2], max_channels) * width, 8)
-            if m in {Detect, YOLOEDetect, Segment, Segment26, YOLOESegment, YOLOESegment26, Pose, Pose26, OBB, OBB26}:
+            if m in {
+                Detect,
+                DetectSABR,
+                SBRHDetect,
+                TaskDecompDetect,
+                TaskDecompDetectRWPool,
+                TaskDecompDetectRWPoolV2,
+                TaskDecompDetectV2,
+                TaskDecompDetectV21,
+                TaskDecompDetectP3Cls,
+                ASFFHead,
+                Detect_DGQH,
+                YOLOEDetect,
+                Segment,
+                Segment26,
+                YOLOESegment,
+                YOLOESegment26,
+                Pose,
+                Pose26,
+                OBB,
+                OBB26,
+            }:
                 m.legacy = legacy
         elif m is SemanticSegment:
             args.append([ch[x] for x in f])  # nc, ch tuple
@@ -1841,6 +1976,10 @@ def parse_model(d, ch, verbose=True):
             c2 = c1
             args = [c1]
         elif m is DCAConv_v3:
+            c1 = ch[f] if isinstance(f, int) else ch[f[0]]
+            c2 = c1
+            args = [c1]
+        elif m is DCAConv_CA:
             c1 = ch[f] if isinstance(f, int) else ch[f[0]]
             c2 = c1
             args = [c1]
@@ -1875,6 +2014,67 @@ def parse_model(d, ch, verbose=True):
             c1 = ch[f] if isinstance(f, int) else ch[f[0]]
             c2 = c1
             args = [c1]
+        elif m is RGFPNFuse:
+            c_high = ch[f[0]]
+            c_low = ch[f[1]]
+            c2 = c_high + c_low
+            args = [c_high, c_low, *args]
+        elif m is SBCFLite:
+            if not isinstance(f, list) or len(f) != 2:
+                raise ValueError(f"SBCFLite requires exactly two input layers, got f={f}.")
+            c_high = ch[f[0]]
+            c_low = ch[f[1]]
+            c2 = c_high + c_low
+            args = [c_high, c_low, *args]
+        elif m is PDRFLite:
+            if not isinstance(f, list) or len(f) != 2:
+                raise ValueError(f"PDRFLite requires exactly two input layers, got f={f}.")
+            c_h = ch[f[0]]
+            c_l = ch[f[1]]
+            embed_ch = args[0] if args else 16
+            args = [c_h, c_l, embed_ch]
+            c2 = c_h + c_l
+        elif m is RCCF:
+            if not isinstance(f, list) or len(f) != 2:
+                raise ValueError(f"{m.__name__} requires exactly two input layers, got f={f}.")
+            c_high = ch[f[0]]
+            c_low = ch[f[1]]
+            c2 = c_high + c_low
+            args = [c_high, c_low, *args]
+        elif m is RCCF_v2:
+            if not isinstance(f, list) or len(f) != 2:
+                raise ValueError(f"RCCF_v2 requires exactly two input layers, got f={f}.")
+            c_high = ch[f[0]]
+            c_low = ch[f[1]]
+            embed_ch = args[0] if args else 8
+            max_scale = args[1] if len(args) > 1 else 0.25
+            args = [c_high, c_low, embed_ch, max_scale]
+            c2 = c_high + c_low
+        elif m is DCF:
+            c_high, c_low = ch[f[0]], ch[f[1]]
+            c2 = c_high + c_low
+            args = [c_high, c_low]
+        elif m is WFAE:
+            c1 = ch[f] if isinstance(f, int) else ch[f[0]]
+            c2 = c1
+            args = [c1]
+        elif m is UGFF:
+            c_neck, c_skip, c_cross = ch[f[0]], ch[f[1]], ch[f[2]]
+            c2 = c_neck
+            args = [c_neck, c_skip, c_cross]
+        elif m is SGRGCF:
+            c_high = ch[f[0]]
+            c_low = ch[f[1]]
+            c2 = c_high + c_low
+            args = [c_high, c_low, *args]
+        elif m is ETDConvTriLite:
+            c1 = ch[f] if isinstance(f, int) else ch[f[0]]
+            c2 = args[0] if len(args) > 0 else c1
+            args = [c1, c2, *args[1:]]
+        elif m is DySample:
+            c1 = ch[f] if isinstance(f, int) else ch[f[0]]
+            c2 = c1
+            args = [c1, *args]
 
         else:
             c2 = ch[f]
@@ -1946,7 +2146,7 @@ def guess_model_task(model):
         m = cfg["head"][-1][-2].lower()  # output module name
         if m in {"classify", "classifier", "cls", "fc"}:
             return "classify"
-        if "detect" in m:
+        if "detect" in m or m == "asffhead":
             return "detect"
         if "semanticsegment" in m:
             return "semantic"

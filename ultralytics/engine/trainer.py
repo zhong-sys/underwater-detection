@@ -406,8 +406,17 @@ class BaseTrainer:
                 self.scheduler.step()
 
             self._model_train()
-            if RANK != -1:
-                self.train_loader.sampler.set_epoch(epoch)
+            model_core = unwrap_model(self.model)
+            model_core.cdpa_epoch = epoch
+            cdpa_cfg = (getattr(model_core, "yaml", {}).get("cdpa", {}) or {})
+            if self.args.compile and cdpa_cfg.get("enabled", False):
+                raise RuntimeError("CDPA requires compile=False because it uses custom training forwards.")
+            sampler = self.train_loader.sampler
+            if hasattr(sampler, "set_epoch"):
+                sampler.set_epoch(epoch)
+                # InfiniteDataLoader may prefetch the next epoch. PDBC resets it so each epoch uses the intended phase.
+                if getattr(sampler, "requires_epoch_reset", False) and epoch:
+                    self.train_loader.reset()
             pbar = enumerate(self.train_loader)
             # Update dataloader attributes (optional)
             if epoch == (self.epochs - self.args.close_mosaic):
@@ -530,7 +539,10 @@ class BaseTrainer:
 
             self.run_callbacks("on_train_epoch_end")
             if RANK in {-1, 0}:
-                self.ema.update_attr(self.model, include=["yaml", "nc", "args", "names", "stride", "class_weights"])
+                self.ema.update_attr(
+                    self.model,
+                    include=["yaml", "nc", "args", "names", "stride", "class_weights", "class_weights_positive_only"],
+                )
 
             # Validation
             final_epoch = epoch + 1 >= self.epochs

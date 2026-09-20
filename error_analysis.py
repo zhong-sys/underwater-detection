@@ -1,52 +1,79 @@
 #!/usr/bin/env python3
-"""
-RUOD 错误分析 — 诊断 yolo11n 到底弱在哪。
+# -*- coding: utf-8 -*-
+"""Reusable RUOD/YOLO post-training error analysis.
 
-输出:
-    1. 混淆矩阵（类间互错）
-    2. 按尺寸分层的 Recall（小/中/大目标各自漏检率）
-    3. FP 分布（误检集中在哪些类）
-    4. FN 分布（漏检集中在哪些类 + 什么尺寸）
-    5. 定位质量分析（匹配到的框 IoU 分布）
-
-Usage (服务器):
-    python error_analysis.py --data D:/ruod_split_811 --model baseline.pt --device 0
+The script evaluates a trained Ultralytics YOLO model on val/test images,
+separates true positives from classification/localization/background errors,
+and writes CSV, Markdown, and visual error examples.
 """
 
 import argparse
-import json
-import os
-from collections import defaultdict
+import csv
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import cv2
 import numpy as np
-import torch
 from tqdm import tqdm
 
 
-# ── COCO 尺寸阈值 ──────────────────────────────────────────
-SMALL_THRESH = 32 * 32       # area < 1024 px²
-MEDIUM_THRESH = 96 * 96      # area < 9216 px²
-IOU_THRESH = 0.5
+SMALL_THRESH = 32 * 32
+MEDIUM_THRESH = 96 * 96
+IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
 
-# RUOD 类别
 CLASS_NAMES = {
-    0: "holothurian", 1: "echinus", 2: "scallop",
-    3: "starfish", 4: "fish", 5: "corals",
-    6: "diver", 7: "cuttlefish", 8: "turtle", 9: "jellyfish",
+    0: "holothurian",
+    1: "echinus",
+    2: "scallop",
+    3: "starfish",
+    4: "fish",
+    5: "corals",
+    6: "diver",
+    7: "cuttlefish",
+    8: "turtle",
+    9: "jellyfish",
 }
+
+# Edit these defaults if you want to run this file directly without CLI args.
+DEFAULT_DATA = "D:/ruod_split_811"
+DEFAULT_MODEL = "ultralytics/runs/detect/runs/train/baseline_exp_25-65/weights/best.pt"
+DEFAULT_SPLIT = "test"
+DEFAULT_DEVICE = "0"
+DEFAULT_OUT = "runs/error_analysis/test_demo"
+DEFAULT_IMGSZ = 640
+DEFAULT_IOU = 0.5
+DEFAULT_CONF = 0.001
+DEFAULT_MAX_VIS = 20
+DEFAULT_NAME = None
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description="YOLO error analysis for RUOD-style datasets.")
+    parser.add_argument("--data", default=DEFAULT_DATA, help="Dataset root containing images/ and labels/.")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="YOLO weight path.")
+    parser.add_argument("--device", default=DEFAULT_DEVICE, help="Inference device, e.g. 0 or cpu.")
+    parser.add_argument("--conf", type=float, default=DEFAULT_CONF, help="Prediction confidence threshold.")
+    parser.add_argument("--split", default=DEFAULT_SPLIT, choices=("val", "test"), help="Dataset split to analyze.")
+    parser.add_argument("--out", default=DEFAULT_OUT, help="Output directory.")
+    parser.add_argument("--imgsz", type=int, default=DEFAULT_IMGSZ, help="Inference image size.")
+    parser.add_argument("--iou", type=float, default=DEFAULT_IOU, help="IoU threshold for TP matching.")
+    parser.add_argument("--max-vis", type=int, default=DEFAULT_MAX_VIS, help="Max visualized examples per error type and class.")
+    parser.add_argument("--name", default=DEFAULT_NAME, help="Report title. Defaults to model weight stem.")
+    return parser.parse_args()
+
+
+def class_name(cls_id):
+    return CLASS_NAMES.get(int(cls_id), f"class_{int(cls_id)}")
 
 
 def compute_iou(box1, box2):
-    """box: (x1, y1, x2, y2) in pixels."""
     x1 = max(box1[0], box2[0])
     y1 = max(box1[1], box2[1])
     x2 = min(box1[2], box2[2])
     y2 = min(box1[3], box2[3])
-    inter = max(0, x2 - x1) * max(0, y2 - y1)
-    area1 = (box1[2] - box1[0]) * (box1[3] - box1[1])
-    area2 = (box2[2] - box2[0]) * (box2[3] - box2[1])
+    inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+    area1 = max(0.0, box1[2] - box1[0]) * max(0.0, box1[3] - box1[1])
+    area2 = max(0.0, box2[2] - box2[0]) * max(0.0, box2[3] - box2[1])
     union = area1 + area2 - inter
     return inter / union if union > 0 else 0.0
 
@@ -54,346 +81,706 @@ def compute_iou(box1, box2):
 def get_size_label(area):
     if area < SMALL_THRESH:
         return "small"
-    elif area < MEDIUM_THRESH:
+    if area < MEDIUM_THRESH:
         return "medium"
     return "large"
 
 
-def load_ground_truth(label_dir: str, image_dir: str, img_size: int = 640):
-    """加载所有测试集 ground truth。
+def fmt_box(box):
+    return "[" + ", ".join(f"{float(x):.2f}" for x in box) + "]"
 
-    Returns:
-        gt: dict[image_filename] = list of (cls, x1, y1, x2, y2, area)
-    """
+
+def find_images(image_dir):
+    return sorted(p for p in image_dir.rglob("*") if p.suffix.lower() in IMAGE_EXTENSIONS)
+
+
+def read_label(label_path, image_shape):
+    h, w = image_shape[:2]
+    boxes = []
+    if not label_path.exists() or label_path.stat().st_size == 0:
+        return boxes
+
+    with label_path.open("r", encoding="utf-8") as f:
+        for line in f:
+            parts = line.strip().split()
+            if len(parts) < 5:
+                continue
+            try:
+                cls_id = int(float(parts[0]))
+                cx, cy, bw, bh = map(float, parts[1:5])
+            except ValueError:
+                continue
+            x1 = (cx - bw / 2.0) * w
+            y1 = (cy - bh / 2.0) * h
+            x2 = (cx + bw / 2.0) * w
+            y2 = (cy + bh / 2.0) * h
+            area = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+            boxes.append(
+                {
+                    "cls": cls_id,
+                    "bbox": (x1, y1, x2, y2),
+                    "area": area,
+                    "size": get_size_label(area),
+                }
+            )
+    return boxes
+
+
+def load_ground_truth(data_root, split):
+    image_dir = data_root / "images" / split
+    label_dir = data_root / "labels" / split
+    if not image_dir.exists():
+        raise FileNotFoundError(f"Image directory does not exist: {image_dir}")
+
+    images = find_images(image_dir)
     gt = {}
-    label_files = [f for f in os.listdir(label_dir) if f.endswith(".txt")]
+    image_paths = {}
+    missing_labels = 0
 
-    for lf in tqdm(label_files, desc="Loading GT"):
-        base = os.path.splitext(lf)[0]
-        # 找对应图片
-        img = None
-        for ext in (".jpg", ".jpeg", ".png", ".bmp"):
-            ip = os.path.join(image_dir, base + ext)
-            if os.path.exists(ip):
-                img = cv2.imread(ip)
-                break
+    for img_path in tqdm(images, desc=f"Loading GT ({split})"):
+        img = cv2.imread(str(img_path))
         if img is None:
             continue
-        h, w = img.shape[:2]
+        rel = img_path.relative_to(image_dir)
+        label_path = label_dir / rel.with_suffix(".txt")
+        if not label_path.exists():
+            missing_labels += 1
+        key = rel.as_posix()
+        gt[key] = read_label(label_path, img.shape)
+        image_paths[key] = img_path
 
-        boxes = []
-        lp = os.path.join(label_dir, lf)
-        if os.path.getsize(lp) == 0:
-            gt[base] = boxes
-            continue
-
-        with open(lp) as f:
-            for line in f:
-                parts = line.strip().split()
-                if len(parts) < 5:
-                    continue
-                cls_id = int(parts[0])
-                cx, cy, bw, bh = map(float, parts[1:5])
-                # YOLO norm → pixel
-                x1 = (cx - bw / 2) * w
-                y1 = (cy - bh / 2) * h
-                x2 = (cx + bw / 2) * w
-                y2 = (cy + bh / 2) * h
-                area = (x2 - x1) * (y2 - y1)
-                boxes.append((cls_id, x1, y1, x2, y2, area))
-        gt[base] = boxes
-
-    return gt
+    print(f"Images loaded: {len(image_paths)}")
+    print(f"Missing label files treated as empty: {missing_labels}")
+    return gt, image_paths, image_dir
 
 
-def run_inference(model_path: str, image_dir: str, device: str, conf: float = 0.001):
-    """用 ultralytics 跑推理，返回所有预测。
-
-    Returns:
-        preds: dict[image_filename] = list of (cls, x1, y1, x2, y2, score)
-    """
+def run_inference(model_path, image_dir, device, conf, imgsz):
     from ultralytics import YOLO
-    model = YOLO(model_path)
 
+    model = YOLO(model_path)
     preds = {}
-    result = model.predict(
-        source=image_dir,
+    results = model.predict(
+        source=str(image_dir),
         device=device,
         conf=conf,
         iou=0.65,
+        imgsz=imgsz,
         verbose=False,
         stream=True,
     )
-    for r in tqdm(result, desc="Inference"):
-        base = Path(r.path).stem
-        boxes = []
-        if r.boxes is not None and len(r.boxes) > 0:
-            xyxy = r.boxes.xyxy.cpu().numpy()
-            cls_ids = r.boxes.cls.cpu().numpy().astype(int)
-            confs = r.boxes.conf.cpu().numpy()
-            for i in range(len(xyxy)):
-                boxes.append((
-                    cls_ids[i],
-                    float(xyxy[i][0]), float(xyxy[i][1]),
-                    float(xyxy[i][2]), float(xyxy[i][3]),
-                    float(confs[i]),
-                ))
-        preds[base] = boxes
 
+    for result in tqdm(results, desc="Inference"):
+        rel = Path(result.path).relative_to(image_dir).as_posix()
+        boxes = []
+        if result.boxes is not None and len(result.boxes) > 0:
+            xyxy = result.boxes.xyxy.cpu().numpy()
+            cls_ids = result.boxes.cls.cpu().numpy().astype(int)
+            confs = result.boxes.conf.cpu().numpy()
+            for i in range(len(xyxy)):
+                boxes.append(
+                    {
+                        "cls": int(cls_ids[i]),
+                        "bbox": tuple(float(v) for v in xyxy[i]),
+                        "conf": float(confs[i]),
+                    }
+                )
+        preds[rel] = boxes
     return preds
 
 
-def match_predictions(gt: dict, preds: dict, iou_thresh: float = IOU_THRESH):
-    """匹配预测框和 GT 框。
-
-    Returns:
-        matches: list of (image_name, gt_cls, pred_cls, gt_size, iou, pred_score)
-        false_positives: list of (image_name, pred_cls, pred_score, pred_size)
-        false_negatives: list of (image_name, gt_cls, gt_size)
-    """
-    matches = []
-    false_positives = []
-    false_negatives = []
-
-    for img_name, gt_boxes in tqdm(gt.items(), desc="Matching"):
-        if img_name not in preds:
+def max_iou_to_gt(pred_box, gt_boxes, only_cls=None):
+    best_iou = 0.0
+    best_idx = -1
+    for gi, gt in enumerate(gt_boxes):
+        if only_cls is not None and gt["cls"] != only_cls:
             continue
-        pred_boxes = preds[img_name]
+        iou = compute_iou(pred_box, gt["bbox"])
+        if iou > best_iou:
+            best_iou = iou
+            best_idx = gi
+    return best_iou, best_idx
 
-        matched_gt = set()
-        matched_pred = set()
 
-        # 贪心匹配：按 score 降序，每个 pred 找最佳 GT
-        sorted_preds = sorted(
-            enumerate(pred_boxes),
-            key=lambda x: x[1][5],  # score
-            reverse=True,
-        )
+def match_predictions(gt_by_image, pred_by_image, iou_thresh):
+    records = {
+        "tp": [],
+        "missed": [],
+        "false_positive": [],
+        "classification_error": [],
+        "localization_error": [],
+        "matched_predictions": [],
+    }
 
-        for pi, pbox in sorted_preds:
-            p_cls, px1, py1, px2, py2, p_score = pbox
+    for image, gt_boxes in tqdm(gt_by_image.items(), desc="Matching"):
+        pred_boxes = sorted(pred_by_image.get(image, []), key=lambda p: p["conf"], reverse=True)
+        tp_gt = set()
+        covered_by_class_error = set()
+        loc_gt = set()
+
+        for pred in pred_boxes:
+            pred_box = pred["bbox"]
+            pred_cls = pred["cls"]
             best_iou = 0.0
             best_gi = -1
 
-            for gi, gbox in enumerate(gt_boxes):
-                if gi in matched_gt:
+            for gi, gt in enumerate(gt_boxes):
+                if gi in tp_gt or gi in covered_by_class_error:
                     continue
-                g_cls, gx1, gy1, gx2, gy2, g_area = gbox
-                iou = compute_iou((px1, py1, px2, py2), (gx1, gy1, gx2, gy2))
+                iou = compute_iou(pred_box, gt["bbox"])
                 if iou > best_iou:
                     best_iou = iou
                     best_gi = gi
-                    best_g_cls = g_cls
-                    best_g_size = get_size_label(g_area)
 
-            if best_iou >= iou_thresh and best_gi >= 0:
-                matched_gt.add(best_gi)
-                matched_pred.add(pi)
-                matches.append((
-                    img_name, best_g_cls, p_cls, best_g_size, best_iou, p_score
-                ))
+            if best_gi >= 0:
+                gt = gt_boxes[best_gi]
+                if best_iou >= iou_thresh and pred_cls == gt["cls"]:
+                    tp_gt.add(best_gi)
+                    rec = {
+                        "image": image,
+                        "gt_class_id": gt["cls"],
+                        "gt_class_name": class_name(gt["cls"]),
+                        "pred_class_id": pred_cls,
+                        "pred_class_name": class_name(pred_cls),
+                        "conf": pred["conf"],
+                        "iou": best_iou,
+                        "result_type": "tp",
+                        "gt_bbox": gt["bbox"],
+                        "pred_bbox": pred_box,
+                        "size": gt["size"],
+                        "area": gt["area"],
+                    }
+                    records["tp"].append(rec)
+                    records["matched_predictions"].append(rec)
+                    continue
+
+                if best_iou >= iou_thresh and pred_cls != gt["cls"]:
+                    covered_by_class_error.add(best_gi)
+                    rec = {
+                        "image": image,
+                        "gt_class_id": gt["cls"],
+                        "gt_class_name": class_name(gt["cls"]),
+                        "pred_class_id": pred_cls,
+                        "pred_class_name": class_name(pred_cls),
+                        "conf": pred["conf"],
+                        "iou": best_iou,
+                        "gt_bbox": gt["bbox"],
+                        "pred_bbox": pred_box,
+                        "size": gt["size"],
+                        "area": gt["area"],
+                        "result_type": "classification_error",
+                    }
+                    records["classification_error"].append(rec)
+                    records["matched_predictions"].append(rec)
+                    continue
+
+            same_cls_iou, same_cls_gi = max_iou_to_gt(pred_box, gt_boxes, only_cls=pred_cls)
+            any_iou, _ = max_iou_to_gt(pred_box, gt_boxes)
+
+            if 0.1 <= same_cls_iou < iou_thresh and same_cls_gi >= 0 and same_cls_gi not in tp_gt:
+                gt = gt_boxes[same_cls_gi]
+                loc_gt.add(same_cls_gi)
+                rec = {
+                    "image": image,
+                    "class_id": gt["cls"],
+                    "class_name": class_name(gt["cls"]),
+                    "conf": pred["conf"],
+                    "iou": same_cls_iou,
+                    "gt_bbox": gt["bbox"],
+                    "pred_bbox": pred_box,
+                    "size": gt["size"],
+                    "area": gt["area"],
+                    "result_type": "localization_error",
+                }
+                records["localization_error"].append(rec)
+                records["matched_predictions"].append(
+                    {
+                        "image": image,
+                        "gt_class_id": gt["cls"],
+                        "gt_class_name": class_name(gt["cls"]),
+                        "pred_class_id": pred_cls,
+                        "pred_class_name": class_name(pred_cls),
+                        "conf": pred["conf"],
+                        "iou": same_cls_iou,
+                        "result_type": "localization_error",
+                        "gt_bbox": gt["bbox"],
+                        "pred_bbox": pred_box,
+                    }
+                )
+                continue
+
+            if any_iou < 0.1:
+                records["false_positive"].append(
+                    {
+                        "image": image,
+                        "pred_class_id": pred_cls,
+                        "pred_class_name": class_name(pred_cls),
+                        "conf": pred["conf"],
+                        "pred_bbox": pred_box,
+                        "max_iou_with_gt": any_iou,
+                        "result_type": "background_false_positive",
+                    }
+                )
             else:
-                p_area = (px2 - px1) * (py2 - py1)
-                false_positives.append((
-                    img_name, p_cls, p_score, get_size_label(max(p_area, 1))
-                ))
+                records["false_positive"].append(
+                    {
+                        "image": image,
+                        "pred_class_id": pred_cls,
+                        "pred_class_name": class_name(pred_cls),
+                        "conf": pred["conf"],
+                        "pred_bbox": pred_box,
+                        "max_iou_with_gt": any_iou,
+                        "result_type": "unmatched_false_positive",
+                    }
+                )
 
-        # 未匹配的 GT → FN
-        for gi, gbox in enumerate(gt_boxes):
-            if gi not in matched_gt:
-                g_cls = gbox[0]
-                g_area = gbox[5]
-                false_negatives.append((
-                    img_name, g_cls, get_size_label(g_area)
-                ))
+        for gi, gt in enumerate(gt_boxes):
+            if gi not in tp_gt:
+                reason = "classification_error" if gi in covered_by_class_error else "missed_object"
+                records["missed"].append(
+                    {
+                        "image": image,
+                        "class_id": gt["cls"],
+                        "class_name": class_name(gt["cls"]),
+                        "size_type": gt["size"],
+                        "area": gt["area"],
+                        "gt_bbox": gt["bbox"],
+                        "miss_reason": reason,
+                    }
+                )
 
-    return matches, false_positives, false_negatives
+    return records
 
 
-def analyze(matches, false_positives, false_negatives):
-    """汇总分析并打印报告。"""
-    n_cls = 10
+def compute_summaries(records, gt_by_image):
+    n_cls = len(CLASS_NAMES)
+    gt_counts = np.zeros(n_cls, dtype=int)
+    tp_counts = np.zeros(n_cls, dtype=int)
+    missed_counts = np.zeros(n_cls, dtype=int)
+    class_error_counts = np.zeros(n_cls, dtype=int)
+    loc_error_counts = np.zeros(n_cls, dtype=int)
+    bg_fp_counts = np.zeros(n_cls, dtype=int)
 
-    # ── 1. 混淆矩阵 ──
-    conf_matrix = np.zeros((n_cls, n_cls), dtype=int)  # [gt_cls, pred_cls]
-    for _, gt_cls, pred_cls, _, _, _ in matches:
-        conf_matrix[gt_cls, pred_cls] += 1
+    size_gt = Counter()
+    size_tp = Counter()
+    size_missed = Counter()
 
-    # ── 2. 每类 TP / FP / FN ──
-    tp_per_cls = np.zeros(n_cls, dtype=int)
-    fp_per_cls = np.zeros(n_cls, dtype=int)
-    fn_per_cls = np.zeros(n_cls, dtype=int)
-    for _, gt_cls, pred_cls, _, _, _ in matches:
-        tp_per_cls[gt_cls] += 1
-    for _, pred_cls, _, _ in false_positives:
-        fp_per_cls[pred_cls] += 1
-    for _, gt_cls, _ in false_negatives:
-        fn_per_cls[gt_cls] += 1
+    for gt_boxes in gt_by_image.values():
+        for gt in gt_boxes:
+            gt_counts[gt["cls"]] += 1
+            size_gt[gt["size"]] += 1
 
-    # ── 3. 尺寸分层 Recall ──
-    tp_size = {"small": np.zeros(n_cls, int), "medium": np.zeros(n_cls, int), "large": np.zeros(n_cls, int)}
-    fn_size = {"small": np.zeros(n_cls, int), "medium": np.zeros(n_cls, int), "large": np.zeros(n_cls, int)}
-    for _, gt_cls, _, gt_size, _, _ in matches:
-        tp_size[gt_size][gt_cls] += 1
-    for _, gt_cls, gt_size in false_negatives:
-        fn_size[gt_size][gt_cls] += 1
+    for rec in records["tp"]:
+        tp_counts[rec["gt_class_id"]] += 1
+        size_tp[rec["size"]] += 1
 
-    # ── 4. FP 的尺寸分布 ──
-    fp_size = {"small": np.zeros(n_cls, int), "medium": np.zeros(n_cls, int), "large": np.zeros(n_cls, int)}
-    for _, pred_cls, _, pred_size in false_positives:
-        fp_size[pred_size][pred_cls] += 1
+    for rec in records["missed"]:
+        missed_counts[rec["class_id"]] += 1
+        size_missed[rec["size_type"]] += 1
 
-    # ── 5. 定位 IoU 分布 ──
-    iou_per_cls = defaultdict(list)
-    for _, gt_cls, _, _, iou, _ in matches:
-        iou_per_cls[gt_cls].append(iou)
+    for rec in records["classification_error"]:
+        class_error_counts[rec["gt_class_id"]] += 1
 
-    # ── 6. FP 的 score 分布 ──
-    fp_score_per_cls = defaultdict(list)
-    for _, pred_cls, score, _ in false_positives:
-        fp_score_per_cls[pred_cls].append(score)
+    for rec in records["localization_error"]:
+        loc_error_counts[rec["class_id"]] += 1
 
-    # ════════════════════════════════════════════════════════════
-    # 打印报告
-    # ════════════════════════════════════════════════════════════
-    print("\n" + "=" * 85)
-    print("  RUOD ERROR ANALYSIS — yolo11n Baseline")
-    print("=" * 85)
+    for rec in records["false_positive"]:
+        if rec["result_type"] == "background_false_positive":
+            bg_fp_counts[rec["pred_class_id"]] += 1
 
-    # ── 统计总量 ──
-    total_gt = sum(tp_per_cls) + sum(fn_per_cls)
-    total_pred = sum(tp_per_cls) + sum(fp_per_cls)
-    print(f"\n  GT 目标数: {total_gt}  |  预测数: {total_pred}")
-    print(f"  TP: {sum(tp_per_cls)}  |  FP: {sum(fp_per_cls)}  |  FN: {sum(fn_per_cls)}\n")
-
-    # ── 逐类详细表 ──
-    header = f"  {'Class':<16} {'GT':>5} {'TP':>5} {'FP':>5} {'FN':>5} {'P':>7} {'R':>7} {'小R':>7} {'中R':>7} {'大R':>7} {'IoU_avg':>7}"
-    print(header)
-    print("  " + "-" * len(header))
+    class_rows = []
     for cls_id in range(n_cls):
-        name = CLASS_NAMES[cls_id]
-        gt_n = tp_per_cls[cls_id] + fn_per_cls[cls_id]
-        tp = tp_per_cls[cls_id]
-        fp = fp_per_cls[cls_id]
-        fn = fn_per_cls[cls_id]
-        prec = tp / max(tp + fp, 1)
-        rec = tp / max(gt_n, 1)
+        tp = int(tp_counts[cls_id])
+        bg_fp = int(bg_fp_counts[cls_id])
+        class_as_pred = sum(1 for r in records["classification_error"] if r["pred_class_id"] == cls_id)
+        loc_as_pred = sum(1 for r in records["localization_error"] if r["class_id"] == cls_id)
+        pred_positive = tp + bg_fp + class_as_pred + loc_as_pred
+        precision = tp / max(pred_positive, 1)
+        recall = tp / max(int(gt_counts[cls_id]), 1)
+        miss_rate = int(missed_counts[cls_id]) / max(int(gt_counts[cls_id]), 1)
+        class_rows.append(
+            {
+                "class_id": cls_id,
+                "class_name": class_name(cls_id),
+                "num_gt": int(gt_counts[cls_id]),
+                "num_tp": tp,
+                "num_missed": int(missed_counts[cls_id]),
+                "num_class_error": int(class_error_counts[cls_id]),
+                "num_loc_error": int(loc_error_counts[cls_id]),
+                "num_bg_fp": bg_fp,
+                "precision": precision,
+                "recall": recall,
+                "miss_rate": miss_rate,
+            }
+        )
 
-        # 尺寸 Recall
-        r_small = tp_size["small"][cls_id] / max(tp_size["small"][cls_id] + fn_size["small"][cls_id], 1)
-        r_med = tp_size["medium"][cls_id] / max(tp_size["medium"][cls_id] + fn_size["medium"][cls_id], 1)
-        r_large = tp_size["large"][cls_id] / max(tp_size["large"][cls_id] + fn_size["large"][cls_id], 1)
+    size_rows = []
+    for size in ("small", "medium", "large"):
+        gt_n = int(size_gt[size])
+        tp_n = int(size_tp[size])
+        missed_n = int(size_missed[size])
+        size_rows.append(
+            {
+                "size_type": size,
+                "num_gt": gt_n,
+                "num_tp": tp_n,
+                "num_missed": missed_n,
+                "recall": tp_n / max(gt_n, 1),
+            }
+        )
 
-        iou_avg = np.mean(iou_per_cls[cls_id]) if iou_per_cls[cls_id] else 0
+    return class_rows, size_rows
 
-        print(f"  {name:<16} {gt_n:>5} {tp:>5} {fp:>5} {fn:>5} "
-              f"{prec:>6.3f} {rec:>6.3f} "
-              f"{r_small:>6.3f} {r_med:>6.3f} {r_large:>6.3f} "
-              f"{iou_avg:>6.3f}")
 
-    # ── 尺寸汇总 ──
-    print(f"\n  {'─'*60}")
-    print(f"  {'Size':<12} {'TP':>6} {'FN':>6} {'Recall':>8}")
-    for sz in ["small", "medium", "large"]:
-        tps = sum(tp_size[sz])
-        fns = sum(fn_size[sz])
-        r = tps / max(tps + fns, 1)
-        print(f"  {sz:<12} {tps:>6} {fns:>6} {r:>8.3f}")
+def write_csv(path, rows, fieldnames):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow(row)
 
-    # ── 混淆矩阵（上三角 = 类别混淆） ──
-    print(f"\n  {'─'*60}")
-    print("  混淆矩阵 (行=GT, 列=Pred)")
-    print(f"  {'':>16}", end="")
-    for i in range(n_cls):
-        print(f"  {CLASS_NAMES[i][:4]:>4}", end="")
-    print()
-    for i in range(n_cls):
-        print(f"  {CLASS_NAMES[i]:>16}", end="")
-        for j in range(n_cls):
-            n = conf_matrix[i, j]
-            if n > 0:
-                print(f"  {n:>4}", end="")
-            else:
-                print(f"  {'·':>4}", end="")
-        print()
 
-    # ── 关键发现 ──
-    print(f"\n  {'='*85}")
-    print("  关键发现")
-    print(f"  {'='*85}")
-
-    # 找出 Recall 最差的类
-    worst_rec = sorted(
-        [(fn_per_cls[i] / max(tp_per_cls[i] + fn_per_cls[i], 1), CLASS_NAMES[i])
-         for i in range(n_cls)
-    ], reverse=True)[:3]  # worst = highest miss rate
-
-    # 找出 FP 最多的类
-    most_fp = sorted(
-        [(fp_per_cls[i], CLASS_NAMES[i]) for i in range(n_cls)],
-        reverse=True
-    )[:3]
-
-    # 找出最常见混淆对
-    confusion_pairs = []
-    for i in range(n_cls):
-        for j in range(n_cls):
-            if i != j and conf_matrix[i, j] > 0:
-                confusion_pairs.append((conf_matrix[i, j], CLASS_NAMES[i], CLASS_NAMES[j]))
-    confusion_pairs.sort(reverse=True)
-    top_confusions = confusion_pairs[:5]
-
-    print(f"\n  🔴 漏检率最高 (FN 多):")
-    for rate, name in worst_rec:
-        print(f"      {name}: 漏检率 {rate:.1%} ({fn_per_cls[[k for k,v in CLASS_NAMES.items() if v==name][0]]}/{tp_per_cls[[k for k,v in CLASS_NAMES.items() if v==name][0]]+fn_per_cls[[k for k,v in CLASS_NAMES.items() if v==name][0]]})")
-
-    print(f"\n  ⚪ 误检最多 (FP 多):")
-    for n, name in most_fp:
-        print(f"      {name}: FP={n} ({n/sum(fp_per_cls)*100:.0f}% of all FP)")
-
-    print(f"\n  🔀 最常见类别混淆:")
-    for n, gt, pred in top_confusions:
-        print(f"      {gt} → {pred}: {n} 次")
-
-    # 小目标集中在大类？
-    small_fn_dist = sorted(
-        [(fn_size["small"][i], CLASS_NAMES[i]) for i in range(n_cls)],
-        reverse=True
+def export_csvs(out_dir, records, class_rows, size_rows):
+    write_csv(
+        out_dir / "class_error_summary.csv",
+        class_rows,
+        [
+            "class_id",
+            "class_name",
+            "num_gt",
+            "num_tp",
+            "num_missed",
+            "num_class_error",
+            "num_loc_error",
+            "num_bg_fp",
+            "precision",
+            "recall",
+            "miss_rate",
+        ],
     )
-    print(f"\n  📐 小目标漏检分布:")
-    for n, name in small_fn_dist[:5]:
-        total_fn_cls = fn_per_cls[[k for k,v in CLASS_NAMES.items() if v==name][0]]
-        pct = n / max(total_fn_cls, 1) * 100
-        print(f"      {name}: {n} 个小目标漏检 ({pct:.0f}% of total FN for this class)")
+    write_csv(out_dir / "size_error_summary.csv", size_rows, ["size_type", "num_gt", "num_tp", "num_missed", "recall"])
+
+    write_csv(
+        out_dir / "missed_objects.csv",
+        [
+            {
+                "image": r["image"],
+                "class_id": r["class_id"],
+                "class_name": r["class_name"],
+                "size_type": r["size_type"],
+                "area": f"{r['area']:.2f}",
+                "gt_bbox_xyxy": fmt_box(r["gt_bbox"]),
+            }
+            for r in records["missed"]
+        ],
+        ["image", "class_id", "class_name", "size_type", "area", "gt_bbox_xyxy"],
+    )
+    write_csv(
+        out_dir / "false_positives.csv",
+        [
+            {
+                "image": r["image"],
+                "pred_class_id": r["pred_class_id"],
+                "pred_class_name": r["pred_class_name"],
+                "conf": f"{r['conf']:.6f}",
+                "pred_bbox_xyxy": fmt_box(r["pred_bbox"]),
+                "max_iou_with_gt": f"{r['max_iou_with_gt']:.6f}",
+            }
+            for r in records["false_positive"]
+        ],
+        ["image", "pred_class_id", "pred_class_name", "conf", "pred_bbox_xyxy", "max_iou_with_gt"],
+    )
+    write_csv(
+        out_dir / "classification_errors.csv",
+        [
+            {
+                "image": r["image"],
+                "gt_class_id": r["gt_class_id"],
+                "gt_class_name": r["gt_class_name"],
+                "pred_class_id": r["pred_class_id"],
+                "pred_class_name": r["pred_class_name"],
+                "conf": f"{r['conf']:.6f}",
+                "iou": f"{r['iou']:.6f}",
+                "gt_bbox_xyxy": fmt_box(r["gt_bbox"]),
+                "pred_bbox_xyxy": fmt_box(r["pred_bbox"]),
+            }
+            for r in records["classification_error"]
+        ],
+        [
+            "image",
+            "gt_class_id",
+            "gt_class_name",
+            "pred_class_id",
+            "pred_class_name",
+            "conf",
+            "iou",
+            "gt_bbox_xyxy",
+            "pred_bbox_xyxy",
+        ],
+    )
+    write_csv(
+        out_dir / "localization_errors.csv",
+        [
+            {
+                "image": r["image"],
+                "class_id": r["class_id"],
+                "class_name": r["class_name"],
+                "conf": f"{r['conf']:.6f}",
+                "iou": f"{r['iou']:.6f}",
+                "gt_bbox_xyxy": fmt_box(r["gt_bbox"]),
+                "pred_bbox_xyxy": fmt_box(r["pred_bbox"]),
+            }
+            for r in records["localization_error"]
+        ],
+        ["image", "class_id", "class_name", "conf", "iou", "gt_bbox_xyxy", "pred_bbox_xyxy"],
+    )
+    write_csv(
+        out_dir / "matched_predictions.csv",
+        [
+            {
+                "image": r["image"],
+                "gt_class_id": r.get("gt_class_id", ""),
+                "gt_class_name": r.get("gt_class_name", ""),
+                "pred_class_id": r.get("pred_class_id", ""),
+                "pred_class_name": r.get("pred_class_name", ""),
+                "conf": f"{r.get('conf', 0.0):.6f}",
+                "iou": f"{r.get('iou', 0.0):.6f}",
+                "result_type": r["result_type"],
+            }
+            for r in records["matched_predictions"]
+        ],
+        ["image", "gt_class_id", "gt_class_name", "pred_class_id", "pred_class_name", "conf", "iou", "result_type"],
+    )
+
+
+def draw_box(img, box, color, text):
+    x1, y1, x2, y2 = [int(round(v)) for v in box]
+    cv2.rectangle(img, (x1, y1), (x2, y2), color, 2)
+    y = max(15, y1 - 5)
+    cv2.putText(img, text, (x1, y), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2, cv2.LINE_AA)
+
+
+def safe_name(text):
+    return "".join(c if c.isalnum() or c in "-_." else "_" for c in text)
+
+
+def save_visualizations(out_dir, image_paths, records, max_vis):
+    specs = [
+        ("vis_missed", "missed", "class_id"),
+        ("vis_false_positive", "false_positive", "pred_class_id"),
+        ("vis_class_error", "classification_error", "gt_class_id"),
+        ("vis_loc_error", "localization_error", "class_id"),
+    ]
+    counters = defaultdict(int)
+
+    for vis_dir, record_key, cls_key in specs:
+        target_dir = out_dir / vis_dir
+        target_dir.mkdir(parents=True, exist_ok=True)
+        for rec in records[record_key]:
+            cls_id = rec[cls_key]
+            counter_key = (record_key, cls_id)
+            if counters[counter_key] >= max_vis:
+                continue
+            img_path = image_paths.get(rec["image"])
+            if img_path is None:
+                continue
+            img = cv2.imread(str(img_path))
+            if img is None:
+                continue
+
+            if record_key == "missed":
+                draw_box(img, rec["gt_bbox"], (0, 0, 255), f"GT {rec['class_name']}")
+                cls_text = rec["class_name"]
+            elif record_key == "false_positive":
+                draw_box(
+                    img,
+                    rec["pred_bbox"],
+                    (255, 0, 0),
+                    f"Pred {rec['pred_class_name']} {rec['conf']:.2f} IoU {rec['max_iou_with_gt']:.2f}",
+                )
+                cls_text = rec["pred_class_name"]
+            elif record_key == "classification_error":
+                draw_box(img, rec["gt_bbox"], (0, 0, 255), f"GT {rec['gt_class_name']}")
+                draw_box(img, rec["pred_bbox"], (255, 0, 0), f"Pred {rec['pred_class_name']} {rec['conf']:.2f} IoU {rec['iou']:.2f}")
+                cls_text = f"{rec['gt_class_name']}_to_{rec['pred_class_name']}"
+            else:
+                draw_box(img, rec["gt_bbox"], (0, 0, 255), f"GT {rec['class_name']}")
+                draw_box(img, rec["pred_bbox"], (255, 0, 0), f"Pred {rec['class_name']} {rec['conf']:.2f} IoU {rec['iou']:.2f}")
+                cls_text = rec["class_name"]
+
+            stem = safe_name(Path(rec["image"]).stem)
+            filename = f"{stem}_{safe_name(cls_text)}_{record_key}_{counters[counter_key] + 1}.jpg"
+            cv2.imwrite(str(target_dir / filename), img)
+            counters[counter_key] += 1
+
+
+def markdown_table(headers, rows):
+    lines = ["| " + " | ".join(headers) + " |", "| " + " | ".join(["---"] * len(headers)) + " |"]
+    for row in rows:
+        lines.append("| " + " | ".join(str(x) for x in row) + " |")
+    return "\n".join(lines)
+
+
+def generate_conclusion(total_counts, size_rows):
+    parts = []
+    dominant = max(total_counts.items(), key=lambda item: item[1])[0] if total_counts else "missed_object"
+    if dominant == "missed_object":
+        parts.append("当前瓶颈以漏检为主，优先检查召回率、弱目标和遮挡目标。")
+    if dominant == "localization_error" or total_counts.get("localization_error", 0) > total_counts.get("classification_error", 0):
+        parts.append("定位错误占比较高，后续更适合优化定位损失或框回归质量。")
+    if dominant == "background_false_positive":
+        parts.append("背景误检较多，需要加强背景抑制或提高困难背景负样本约束。")
+
+    size_recall = {r["size_type"]: r["recall"] for r in size_rows}
+    small = size_recall.get("small", 0.0)
+    medium = size_recall.get("medium", 0.0)
+    large = size_recall.get("large", 0.0)
+    if small + 0.10 < max(medium, large):
+        parts.append("small 目标 recall 明显偏低，说明需要 P3 小目标增强或小目标损失优化。")
+
+    if not parts:
+        parts.append("当前错误类型相对均衡，建议结合各类别 CSV 和可视化样例继续定位主要类别问题。")
+    return parts
+
+
+def write_markdown_report(out_dir, args, name, image_count, gt_total, records, class_rows, size_rows):
+    totals = {
+        "tp": len(records["tp"]),
+        "missed_object": sum(1 for r in records["missed"] if r["miss_reason"] == "missed_object"),
+        "classification_error": len(records["classification_error"]),
+        "localization_error": len(records["localization_error"]),
+        "background_false_positive": sum(1 for r in records["false_positive"] if r["result_type"] == "background_false_positive"),
+    }
+
+    missed_top = sorted(class_rows, key=lambda r: r["num_missed"], reverse=True)[:3]
+    bg_fp_counter = Counter(r["pred_class_name"] for r in records["false_positive"] if r["result_type"] == "background_false_positive")
+    class_pair_counter = Counter((r["gt_class_name"], r["pred_class_name"]) for r in records["classification_error"])
+    loc_top = Counter(r["class_name"] for r in records["localization_error"]).most_common(3)
+
+    lines = [
+        f"# Error Analysis Report - {name}",
+        "",
+        f"- Model: `{args.model}`",
+        f"- Dataset: `{args.data}`",
+        f"- Split: `{args.split}`",
+        f"- Images: {image_count}",
+        f"- GT objects: {gt_total}",
+        f"- TP: {totals['tp']}",
+        f"- missed_object: {totals['missed_object']}",
+        f"- classification_error: {totals['classification_error']}",
+        f"- localization_error: {totals['localization_error']}",
+        f"- background_false_positive: {totals['background_false_positive']}",
+        "",
+        "## Per-Class Metrics",
+        markdown_table(
+            ["Class", "GT", "TP", "Missed", "Class Err", "Loc Err", "BG FP", "Precision", "Recall", "Miss Rate"],
+            [
+                [
+                    r["class_name"],
+                    r["num_gt"],
+                    r["num_tp"],
+                    r["num_missed"],
+                    r["num_class_error"],
+                    r["num_loc_error"],
+                    r["num_bg_fp"],
+                    f"{r['precision']:.4f}",
+                    f"{r['recall']:.4f}",
+                    f"{r['miss_rate']:.4f}",
+                ]
+                for r in class_rows
+            ],
+        ),
+        "",
+        "## Size Recall",
+        markdown_table(
+            ["Size", "GT", "TP", "Missed", "Recall"],
+            [[r["size_type"], r["num_gt"], r["num_tp"], r["num_missed"], f"{r['recall']:.4f}"] for r in size_rows],
+        ),
+        "",
+        "## Top Errors",
+        "",
+        "### Most Missed Classes",
+        markdown_table(["Class", "Missed"], [[r["class_name"], r["num_missed"]] for r in missed_top]),
+        "",
+        "### Most Background False Positive Predicted Classes",
+        markdown_table(["Pred Class", "Count"], bg_fp_counter.most_common(3)),
+        "",
+        "### Most Common Confusion Pairs",
+        markdown_table(["GT", "Pred", "Count"], [[gt, pred, n] for (gt, pred), n in class_pair_counter.most_common(5)]),
+        "",
+        "### Most Localization Errors",
+        markdown_table(["Class", "Count"], loc_top),
+        "",
+        "## Auto Conclusion",
+    ]
+    lines.extend(f"- {line}" for line in generate_conclusion(totals, size_rows))
+    lines.append("")
+
+    (out_dir / "error_analysis_report.md").write_text("\n".join(lines), encoding="utf-8")
+
+
+def print_terminal_report(name, image_count, gt_total, records, class_rows, size_rows):
+    bg_fp = sum(1 for r in records["false_positive"] if r["result_type"] == "background_false_positive")
+    missed_object = sum(1 for r in records["missed"] if r["miss_reason"] == "missed_object")
+
+    print("\n" + "=" * 100)
+    print(f"  RUOD ERROR ANALYSIS - {name}")
+    print("=" * 100)
+    print(f"Images: {image_count} | GT: {gt_total}")
+    print(
+        f"TP: {len(records['tp'])} | missed_object: {missed_object} | "
+        f"classification_error: {len(records['classification_error'])} | "
+        f"localization_error: {len(records['localization_error'])} | "
+        f"background_false_positive: {bg_fp}"
+    )
+    print()
+
+    header = (
+        f"{'Class':<16} {'GT':>6} {'TP':>6} {'Miss':>6} {'ClsErr':>7} "
+        f"{'LocErr':>7} {'BGFP':>6} {'P':>8} {'R':>8} {'MissR':>8}"
+    )
+    print(header)
+    print("-" * len(header))
+    for r in class_rows:
+        print(
+            f"{r['class_name']:<16} {r['num_gt']:>6} {r['num_tp']:>6} {r['num_missed']:>6} "
+            f"{r['num_class_error']:>7} {r['num_loc_error']:>7} {r['num_bg_fp']:>6} "
+            f"{r['precision']:>8.3f} {r['recall']:>8.3f} {r['miss_rate']:>8.3f}"
+        )
+
+    print("\nSize Recall")
+    print(f"{'Size':<10} {'GT':>6} {'TP':>6} {'Missed':>8} {'Recall':>8}")
+    for r in size_rows:
+        print(f"{r['size_type']:<10} {r['num_gt']:>6} {r['num_tp']:>6} {r['num_missed']:>8} {r['recall']:>8.3f}")
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--data", default=r"D:/ruod_split_811")
-    parser.add_argument("--model", default=r"runs/detect/train/abl_yolo11/weights/best.pt")
-    parser.add_argument("--device", default="0")
-    parser.add_argument("--conf", type=float, default=0.001)
-    args = parser.parse_args()
+    args = parse_args()
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
 
+    name = args.name or Path(args.model).parent.parent.name or Path(args.model).stem
     data_root = Path(args.data)
-    img_dir = str(data_root / "images" / "test")
-    label_dir = str(data_root / "labels" / "test")
 
-    print(f"Data:   {args.data}")
+    print(f"Data:   {data_root}")
+    print(f"Split:  {args.split}")
     print(f"Model:  {args.model}")
-    print(f"Device: {args.device}\n")
+    print(f"Device: {args.device}")
+    print(f"Out:    {out_dir}\n")
 
-    # 1. 加载 GT
-    gt = load_ground_truth(label_dir, img_dir)
+    gt_by_image, image_paths, image_dir = load_ground_truth(data_root, args.split)
+    pred_by_image = run_inference(args.model, image_dir, args.device, args.conf, args.imgsz)
+    records = match_predictions(gt_by_image, pred_by_image, args.iou)
 
-    # 2. 推理
-    preds = run_inference(args.model, img_dir, args.device, args.conf)
+    class_rows, size_rows = compute_summaries(records, gt_by_image)
+    export_csvs(out_dir, records, class_rows, size_rows)
+    save_visualizations(out_dir, image_paths, records, args.max_vis)
 
-    # 3. 匹配
-    matches, fps, fns = match_predictions(gt, preds)
+    gt_total = sum(len(v) for v in gt_by_image.values())
+    write_markdown_report(out_dir, args, name, len(image_paths), gt_total, records, class_rows, size_rows)
+    print_terminal_report(name, len(image_paths), gt_total, records, class_rows, size_rows)
 
-    # 4. 分析
-    analyze(matches, fps, fns)
+    print(f"\nCSV, Markdown report, and visualizations written to: {out_dir.resolve()}")
 
 
 if __name__ == "__main__":

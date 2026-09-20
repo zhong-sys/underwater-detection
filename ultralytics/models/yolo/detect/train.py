@@ -12,9 +12,10 @@ import torch
 import torch.nn as nn
 
 from ultralytics.data import build_dataloader, build_yolo_dataset
+from ultralytics.data.build import PDBCCurriculumSampler, build_pdbc_domains
 from ultralytics.engine.trainer import BaseTrainer
 from ultralytics.models import yolo
-from ultralytics.nn.tasks import DetectionModel
+from ultralytics.nn.tasks import DetectionModel, SBRHModel
 from ultralytics.utils import DEFAULT_CFG, LOGGER, RANK
 from ultralytics.utils.patches import override_configs
 from ultralytics.utils.plotting import plot_images, plot_labels
@@ -92,6 +93,37 @@ class DetectionTrainer(BaseTrainer):
         with torch_distributed_zero_first(rank):  # init dataset *.cache only once if DDP
             dataset = self.build_dataset(dataset_path, mode, batch_size)
         shuffle = mode == "train"
+        sampler = None
+        if mode == "train":
+            model = unwrap_model(self.model)
+            pdbc = (getattr(model, "yaml", {}).get("pdbc", {}) or {})
+            if pdbc.get("enabled", False):
+                if getattr(dataset, "rect", False):
+                    raise ValueError("PDBC is incompatible with rect=True because it changes sample order.")
+                bins = int(pdbc.get("bins", 2))
+                thumbnail_size = int(pdbc.get("thumbnail_size", 64))
+                with torch_distributed_zero_first(rank):
+                    domain_ids = build_pdbc_domains(
+                        dataset.im_files,
+                        cache_path=self.save_dir / "pdbc_domains.npz",
+                        bins=bins,
+                        thumbnail_size=thumbnail_size,
+                    )
+                sampler = PDBCCurriculumSampler(
+                    domain_ids,
+                    epochs=self.epochs,
+                    warmup_epochs=int(pdbc.get("warmup_epochs", 20)),
+                    ramp_epochs=int(pdbc.get("ramp_epochs", 40)),
+                    restore_epochs=int(pdbc.get("restore_epochs", 20)),
+                    max_weight=float(pdbc.get("max_weight", 1.5)),
+                    seed=int(self.args.seed),
+                )
+                shuffle = False
+                LOGGER.info(
+                    f"PDBC: enabled with {len(sampler.domain_counts)} domains, "
+                    f"warmup={sampler.warmup_epochs}, ramp={sampler.ramp_epochs}, "
+                    f"restore={sampler.restore_epochs}, max_weight={pdbc.get('max_weight', 1.5)}."
+                )
         if getattr(dataset, "rect", False) and shuffle and not np.all(dataset.batch_shapes == dataset.batch_shapes[0]):
             LOGGER.warning("'rect=True' is incompatible with DataLoader shuffle, setting shuffle=False")
             shuffle = False
@@ -102,6 +134,7 @@ class DetectionTrainer(BaseTrainer):
             shuffle=shuffle,
             rank=rank,
             drop_last=self.args.compile and mode == "train",
+            sampler=sampler,
         )
 
     def preprocess_batch(self, batch: dict) -> dict:
@@ -151,21 +184,39 @@ class DetectionTrainer(BaseTrainer):
     def set_class_weights(self):
         """Compute and set class weights for handling class imbalance.
 
-        Class weights are computed based on inverse class frequency in the training dataset,
-        raised to the power of cls_pw (0 < cls_pw <= 1 dampens, cls_pw > 1 amplifies).
-        Final weights are normalized so their mean equals 1.0.
+        Legacy weights use inverse-frequency power with class-mean normalization. The optional rare-class balance uses
+        effective-number weights normalized by observed class frequency so the expected positive weight equals 1.0.
         """
         assert 0 <= self.args.cls_pw <= 1.0, "cls_pw must be in the range [0, 1]"
-        if self.args.cls_pw == 0.0:
+        model = unwrap_model(self.model)
+        rcb = getattr(model, "yaml", {}).get("rare_class_balance", {}) or {}
+        rcb_enabled = bool(rcb.get("enabled", False))
+        if rcb_enabled and self.args.cls_pw != 0.0:
+            raise ValueError("rare_class_balance and legacy cls_pw cannot be enabled together.")
+        if not rcb_enabled and self.args.cls_pw == 0.0:
             return
         classes = np.concatenate([lb["cls"].flatten() for lb in self.train_loader.dataset.labels], 0)
         class_counts = np.bincount(classes.astype(int), minlength=self.data["nc"]).astype(np.float32)
-        class_counts = np.where(class_counts == 0, 1.0, class_counts)
+        present = class_counts > 0
+        safe_counts = np.where(present, class_counts, 1.0)
 
-        weights = (1.0 / class_counts) ** self.args.cls_pw  # apply power directly
-        weights = weights / weights.mean()  # normalize so mean equals 1.0
-        self.model.class_weights = torch.from_numpy(weights).to(self.device)
-        LOGGER.info(f"Class weights: {self.model.class_weights.cpu().numpy().round(3)}")
+        if rcb_enabled:
+            beta = float(rcb.get("beta", 0.9995))
+            if not 0.0 <= beta < 1.0:
+                raise ValueError(f"rare_class_balance beta must be in [0, 1), got {beta}.")
+            weights = np.ones_like(safe_counts)
+            weights[present] = (1.0 - beta) / np.maximum(1.0 - np.power(beta, safe_counts[present]), 1e-12)
+            weights[present] /= np.average(weights[present], weights=class_counts[present])
+            model.class_weights_positive_only = True
+        else:
+            weights = (1.0 / safe_counts) ** self.args.cls_pw  # apply power directly
+            weights = weights / weights.mean()  # preserve legacy normalization
+            model.class_weights_positive_only = False
+        model.class_weights = torch.from_numpy(weights).to(self.device)
+        LOGGER.info(
+            f"Class weights ({'positive-only effective-number' if rcb_enabled else 'legacy'}): "
+            f"{model.class_weights.cpu().numpy().round(3)}"
+        )
 
     def get_model(self, cfg: str | None = None, weights: str | None = None, verbose: bool = True):
         """Return a YOLO detection model.
@@ -185,10 +236,16 @@ class DetectionTrainer(BaseTrainer):
 
     def get_validator(self):
         """Return a DetectionValidator for YOLO model validation."""
-        self.loss_names = "box_loss", "cls_loss", "dfl_loss"
+        self.loss_names = ("box_loss", "cls_loss", "dfl_loss", "quality_loss") if getattr(
+            unwrap_model(self.model).model[-1], "uses_dgqh", False
+        ) else ("box_loss", "cls_loss", "dfl_loss")
         return yolo.detect.DetectionValidator(
             self.test_loader, save_dir=self.save_dir, args=copy(self.args), _callbacks=self.callbacks
         )
+
+    def save_metrics(self, metrics):
+        """Save standard detection metrics."""
+        super().save_metrics(metrics)
 
     def label_loss_items(self, loss_items: list[float] | None = None, prefix: str = "train"):
         """Return a loss dict with labeled training loss items tensor.
@@ -249,3 +306,33 @@ class DetectionTrainer(BaseTrainer):
         n = len(train_dataset)
         del train_dataset  # free memory
         return super().auto_batch(max_num_obj, dataset_size=n)
+
+
+class _SBRHTrainer(DetectionTrainer):
+    """Shared trainer wiring for the two explicit SBRH boundary-source variants."""
+
+    sbrh_boundary_source = None
+
+    def get_model(self, cfg: str | None = None, weights: str | None = None, verbose: bool = True):
+        """Build SBRHModel and verify that the YAML selects the requested boundary source."""
+        model = SBRHModel(cfg, nc=self.data["nc"], ch=self.data["channels"], verbose=verbose and RANK == -1)
+        if model.model[-1].sbrh_boundary_source != self.sbrh_boundary_source:
+            raise ValueError(
+                f"{self.__class__.__name__} requires {self.sbrh_boundary_source}, "
+                f"got {model.model[-1].sbrh_boundary_source}."
+            )
+        if weights:
+            model.load(weights)
+        return model
+
+
+class SBRHP3Trainer(_SBRHTrainer):
+    """DetectionTrainer for SBRH using the P3 regression feature as boundary source."""
+
+    sbrh_boundary_source = "p3"
+
+
+class SBRHP2Trainer(_SBRHTrainer):
+    """DetectionTrainer for SBRH using backbone P2 only as boundary source."""
+
+    sbrh_boundary_source = "p2"

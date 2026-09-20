@@ -126,7 +126,6 @@ class BboxLoss(nn.Module):
         fg_mask: torch.Tensor,
         imgsz: torch.Tensor,
         stride: torch.Tensor,
-        feats: list[torch.Tensor] | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Compute IoU and DFL losses for bounding boxes."""
         weight = target_scores.sum(-1)[fg_mask].unsqueeze(-1)
@@ -153,296 +152,6 @@ class BboxLoss(nn.Module):
             loss_dfl = loss_dfl.sum() / target_scores_sum
 
         return loss_iou, loss_dfl
-
-
-class TCBBoxLoss(nn.Module):
-    """Transmission-Calibrated Boundary Loss for underwater object detection.
-
-    Extends the Normalized Wasserstein Distance (NWD) framework (Wang et al. 2021)
-    by introducing Beer-Lambert guided variance calibration for bounding box regression.
-
-    Scientific motivation
-    ---------------------
-    Underwater light scattering blurs object boundaries, making precise bounding box
-    localisation inherently uncertain.  Existing IoU-based losses assume hard boundaries,
-    which is physically invalid in turbid water.
-
-    TCB Loss models each bounding box as a 2D Gaussian N(mu, Sigma) where:
-
-        Sigma = diag((sigma*w/2)**2, (sigma*h/2)**2)
-        sigma = 1 + beta * a          (attenuation-calibrated scaling)
-
-    The attenuation severity `a` is estimated from residual feature map activation
-    after A²FM compensation, creating a self-consistent optimisation loop:
-
-        A²FM estimates transmission t -> compensates features
-            -> TCB reads residual activation -> softens boundary constraint
-            -> gradient signal refines A²FM parameters
-
-    The Gaussian Wasserstein distance (GWD) provides smooth, scale-invariant
-    gradients even when predicted and target boxes have zero overlap — critical
-    for small underwater objects (jellyfish, small fish).
-
-    Progressive activation
-    ----------------------
-    - beta  = 0 at init  => sigma = 1  (standard NWD, no calibration)
-    - alpha = 0 at init  => pure CIoU  (safe plug-and-play, cannot degrade baseline)
-    Both parameters activate gradually during training.
-
-    References
-    ----------
-    - Wang et al., "A Normalized Gaussian Wasserstein Distance for Tiny Object
-      Detection" (arXiv:2110.13389).
-    - Beer-Lambert law: Bouguer (1729), Lambert (1760), Beer (1852).
-    - Akkaynak & Treibitz, "Sea-Thru" (CVPR 2018).
-    """
-
-    def __init__(self, reg_max: int = 16):
-        """Initialise TCBBoxLoss.
-
-        Args:
-            reg_max: regularisation maximum for Distribution Focal Loss.
-        """
-        super().__init__()
-        self.dfl_loss = DFLoss(reg_max) if reg_max > 1 else None
-        self.reg_max = reg_max
-
-        # ---- Learnable parameters (progressive, init 0 => safe plug-and-play) ----
-        # beta:  attenuation calibration strength
-        #   sigma = 1 + beta * a,  beta=0 => sigma=1 => standard NWD variance
-        self.beta = nn.Parameter(torch.zeros(1))
-        # alpha_raw:  GWD weight in [CIoU, GWD] interpolation
-        #   sigmoid(alpha_raw) with alpha_raw=-5 at init => sigmoid(-5) ≈ 0.007 ≈ 0
-        self.alpha_raw = nn.Parameter(torch.tensor(-5.0))
-
-        # C: normalisation constant for Wasserstein distance.
-        # Initialised to a reasonable default for 640-pixel images;
-        # will be updated via exponential moving average during training.
-        self.register_buffer("C", torch.tensor(10.0))
-
-    # ------------------------------------------------------------------
-    #  Public API
-    # ------------------------------------------------------------------
-
-    def forward(
-        self,
-        pred_dist: torch.Tensor,
-        pred_bboxes: torch.Tensor,
-        anchor_points: torch.Tensor,
-        target_bboxes: torch.Tensor,
-        target_scores: torch.Tensor,
-        target_scores_sum: torch.Tensor,
-        fg_mask: torch.Tensor,
-        imgsz: torch.Tensor,
-        stride: torch.Tensor,
-        feats: list[torch.Tensor] | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Compute TCB box loss = (1-alpha)*CIoU + alpha*GWD + DFL.
-
-        Args:
-            pred_dist:     (B, N_anchors, 4*reg_max) predicted distribution
-            pred_bboxes:   (B, N_anchors, 4)        predicted boxes in xyxy
-            anchor_points: (N_anchors, 2)            anchor centre coords
-            target_bboxes: (B, N_anchors, 4)         target boxes in xyxy (strided)
-            target_scores: (B, N_anchors, N_cls)     target scores
-            target_scores_sum: scalar                 max(Σ target_scores, 1)
-            fg_mask:       (B, N_anchors)            foreground mask
-            imgsz:         (2,)                       (h, w) of input image
-            stride:        (N_anchors, 1)             stride tensor
-            feats:         list[Tensor(B,C,H,W)]      detection feature maps
-
-        Returns:
-            (loss_box, loss_dfl) tuple.
-        """
-        # ---- Per-object weight (same as BboxLoss) ----
-        weight = target_scores.sum(-1)[fg_mask].unsqueeze(-1)  # (N_fg, 1)
-
-        # ---- 1. Standard CIoU loss ----
-        iou = bbox_iou(pred_bboxes[fg_mask], target_bboxes[fg_mask], xywh=False, CIoU=True)
-        loss_ciou = ((1.0 - iou) * weight).sum() / target_scores_sum
-
-        # ---- 2. Gaussian Wasserstein Distance loss (attenuation-calibrated) ----
-        if feats is not None and fg_mask.sum() > 0:
-            loss_gwd = self._gwd_loss(
-                pred_bboxes=pred_bboxes,
-                target_bboxes=target_bboxes,
-                fg_mask=fg_mask,
-                anchor_points=anchor_points,
-                stride=stride,
-                feats=feats,
-                weight=weight,
-                target_scores_sum=target_scores_sum,
-            )
-        else:
-            loss_gwd = torch.tensor(0.0, device=loss_ciou.device)
-
-        # ---- 3. Progressive CIoU-GWD interpolation ----
-        alpha = self.alpha_raw.sigmoid()  # ≈ 0 at init, activates during training
-        loss_box = (1.0 - alpha) * loss_ciou + alpha * loss_gwd
-
-        # ---- 4. DFL loss (identical to BboxLoss) ----
-        if self.dfl_loss:
-            target_ltrb = bbox2dist(anchor_points, target_bboxes, self.dfl_loss.reg_max - 1)
-            loss_dfl = (
-                self.dfl_loss(
-                    pred_dist[fg_mask].view(-1, self.dfl_loss.reg_max), target_ltrb[fg_mask]
-                )
-                * weight
-            )
-            loss_dfl = loss_dfl.sum() / target_scores_sum
-        else:
-            target_ltrb = bbox2dist(anchor_points, target_bboxes)
-            # Normalise ltrb by image size
-            target_ltrb = target_ltrb * stride
-            target_ltrb[..., 0::2] /= imgsz[1]
-            target_ltrb[..., 1::2] /= imgsz[0]
-            pred_dist_norm = pred_dist * stride
-            pred_dist_norm[..., 0::2] /= imgsz[1]
-            pred_dist_norm[..., 1::2] /= imgsz[0]
-            loss_dfl = (
-                F.l1_loss(
-                    pred_dist_norm[fg_mask], target_ltrb[fg_mask], reduction="none"
-                ).mean(-1, keepdim=True)
-                * weight
-            )
-            loss_dfl = loss_dfl.sum() / target_scores_sum
-
-        return loss_box, loss_dfl
-
-    # ------------------------------------------------------------------
-    #  Gaussian Wasserstein Distance (attenuation-calibrated)
-    # ------------------------------------------------------------------
-
-    def _gwd_loss(
-        self,
-        pred_bboxes: torch.Tensor,
-        target_bboxes: torch.Tensor,
-        fg_mask: torch.Tensor,
-        anchor_points: torch.Tensor,
-        stride: torch.Tensor,
-        feats: list[torch.Tensor],
-        weight: torch.Tensor,
-        target_scores_sum: torch.Tensor,
-    ) -> torch.Tensor:
-        """Compute attenuation-calibrated Gaussian Wasserstein Distance loss.
-
-        Steps:
-            1. Estimate per-object attenuation severity a from feature maps
-            2. Convert xyxy boxes -> (cx, cy, w, h) Gaussians
-            3. Apply calibration: sigma = 1 + beta * a
-            4. Compute Wasserstein distance W2^2
-            5. Normalise: NWD = exp(-sqrt(W2^2) / C),  L = 1 - NWD
-        """
-        eps = 1e-7
-
-        # ---- Step 1: Attenuation severity per foreground object ----
-        a = self._attenuation_severity(fg_mask, anchor_points, stride, feats)  # (N_fg,)
-
-        # ---- Step 2: Extract foreground boxes in xyxy -> Gaussian params ----
-        p = pred_bboxes[fg_mask]   # (N_fg, 4)  xyxy
-        g = target_bboxes[fg_mask]  # (N_fg, 4)  xyxy
-
-        w_p, h_p = p[:, 2] - p[:, 0], p[:, 3] - p[:, 1]
-        w_g, h_g = g[:, 2] - g[:, 0], g[:, 3] - g[:, 1]
-        cx_p, cy_p = (p[:, 0] + p[:, 2]) * 0.5, (p[:, 1] + p[:, 3]) * 0.5
-        cx_g, cy_g = (g[:, 0] + g[:, 2]) * 0.5, (g[:, 1] + g[:, 3]) * 0.5
-
-        # ---- Step 3: Attenuation-calibrated variance scaling ----
-        # sigma >= 1 (when a >= 0, beta >= 0 in practice)
-        # beta starts at 0 -> sigma = 1 -> standard NWD, no calibration
-        sigma = (1.0 + self.beta * a).clamp(min=0.1, max=10.0)  # (N_fg,)
-
-        # ---- Step 4: Gaussian Wasserstein distance ----
-        # For diagonal Sigma = diag((sigma*w/2)^2, (sigma*h/2)^2):
-        #   W2^2 = ||mu_p - mu_g||^2 + ||Sigma_p^(1/2) - Sigma_g^(1/2)||_F^2
-        #        = d_mu^2 + (sigma*w_p/2 - sigma*w_g/2)^2
-        #                 + (sigma*h_p/2 - sigma*h_g/2)^2
-        #        = d_mu^2 + sigma^2/4 * [(w_p - w_g)^2 + (h_p - h_g)^2]
-        d_mu2 = (cx_p - cx_g).pow(2) + (cy_p - cy_g).pow(2)          # centre distance^2
-        d_size2 = (w_p - w_g).pow(2) + (h_p - h_g).pow(2)             # size discrepancy^2
-        w2 = d_mu2 + (sigma.pow(2) / 4.0) * d_size2                   # W_2^2
-        w2 = w2.clamp(min=eps)                                        # numerical safety
-
-        # ---- Step 5: Normalise to (0, 1] via exponential mapping ----
-        sqrt_w2 = w2.sqrt()
-        # Update normalisation constant via EMA (momentum 0.01)
-        if self.training:
-            with torch.no_grad():
-                self.C.mul_(0.99).add_(sqrt_w2.detach().mean() * 0.01)
-        nwd = torch.exp(-sqrt_w2 / self.C.clamp(min=eps))
-        loss_gwd = ((1.0 - nwd).unsqueeze(-1) * weight).sum() / target_scores_sum
-
-        return loss_gwd
-
-    # ------------------------------------------------------------------
-    #  Attenuation Severity Estimation
-    # ------------------------------------------------------------------
-
-    @staticmethod
-    def _attenuation_severity(
-        fg_mask: torch.Tensor,
-        anchor_points: torch.Tensor,
-        stride: torch.Tensor,
-        feats: list[torch.Tensor],
-    ) -> torch.Tensor:
-        """Estimate per-object attenuation severity from feature map statistics.
-
-        For each detection level, compute a spatial attenuation map from the
-        post-A²FM feature map as:
-
-            a(h, w) = 1 - sigmoid(mean_channel_activation(h, w))
-
-        where low channel-mean activation indicates that A2FM could not fully
-        recover the signal — a proxy for residual Beer-Lambert attenuation.
-
-        Per-object severity is obtained by bilinear interpolation at each
-        foreground anchor's grid position.
-
-        Args:
-            fg_mask:       (B, N_total)                foreground mask
-            anchor_points: (N_total, 2)                grid coords [0.5 .. W-0.5]
-            stride:        (N_total, 1)                per-anchor stride
-            feats:         list[Tensor(B,C,H,W)]       P3, P4, P5 feature maps
-
-        Returns:
-            a: (N_fg,)  attenuation severity per foreground anchor
-        """
-        device = fg_mask.device
-        batch_size = fg_mask.shape[0]
-        total_anchors = anchor_points.shape[0]
-
-        # Accumulate severity per anchor; we only need values at fg_mask positions
-        a_full = torch.zeros(batch_size, total_anchors, device=device)
-
-        anchor_start = 0
-        for level_idx, feat in enumerate(feats):
-            _, _, H, W = feat.shape
-            n_anchors_level = H * W
-            anchor_end = anchor_start + n_anchors_level
-
-            # ---- Spatial attenuation map for this level ----
-            # feat: (B, C, H, W) -> mean over channels -> (B, H, W)
-            activation = feat.mean(dim=1)  # mean channel activation
-            # Low activation => residual attenuation is high
-            # 1 - sigmoid(x) maps: high x -> ~0 (clear), low x -> ~1 (attenuated)
-            atten_map = 1.0 - activation.sigmoid()  # (B, H, W)
-
-            # ---- Anchor grid positions for this level ----
-            level_anchors = anchor_points[anchor_start:anchor_end]  # (H*W, 2)
-            # anchor coords in [0.5, W-0.5] -> integer pixel indices
-            x_idx = level_anchors[:, 0].long().clamp(0, W - 1)  # (H*W,)
-            y_idx = level_anchors[:, 1].long().clamp(0, H - 1)  # (H*W,)
-
-            # ---- Gather at anchor positions (vectorised over batch) ----
-            # atten_map[b, y, x] -> (B, H*W)
-            level_severity = atten_map[:, y_idx, x_idx]  # (B, H*W)
-            a_full[:, anchor_start:anchor_end] = level_severity
-
-            anchor_start = anchor_end
-
-        # ---- Extract foreground anchors only ----
-        a_fg = a_full[fg_mask]  # (N_fg,)
-        return a_fg
 
 
 class RLELoss(nn.Module):
@@ -626,20 +335,9 @@ class v8DetectionLoss:
     """Criterion class for computing training losses for YOLOv8 object detection."""
 
     def __init__(
-        self,
-        model: torch.nn.Module,
-        tal_topk: int = 10,
-        tal_topk2: int | None = None,
-        loss_type: str = "ciou",
+        self, model: torch.nn.Module, tal_topk: int = 10, tal_topk2: int | None = None
     ):  # model must be de-paralleled
-        """Initialize v8DetectionLoss with model parameters and task-aligned assignment settings.
-
-        Args:
-            model: detection model (de-paralleled).
-            tal_topk: top-k for task-aligned assigner.
-            tal_topk2: secondary top-k (for certain dual-assignment heads).
-            loss_type: "ciou" (standard) or "tcb" (Transmission-Calibrated Boundary).
-        """
+        """Initialize v8DetectionLoss with model parameters and task-aligned assignment settings."""
         device = next(model.parameters()).device  # get model device
         h = model.args  # hyperparameters
 
@@ -651,12 +349,12 @@ class v8DetectionLoss:
         self.no = m.nc + m.reg_max * 4
         self.reg_max = m.reg_max
         self.device = device
-
         self.use_dfl = m.reg_max > 1
-        self.loss_type = loss_type
 
+        model_yaml = getattr(model, "yaml", {})
         # Class weights for handling imbalanced datasets
         self.class_weights = getattr(model, "class_weights", None)
+        self.class_weights_positive_only = bool(getattr(model, "class_weights_positive_only", False))
         if self.class_weights is not None:
             self.class_weights = self.class_weights.to(device).view(1, 1, -1)
 
@@ -668,11 +366,550 @@ class v8DetectionLoss:
             stride=self.stride.tolist(),
             topk2=tal_topk2,
         )
-        if loss_type == "tcb":
-            self.bbox_loss = TCBBoxLoss(m.reg_max).to(device)
-        else:
-            self.bbox_loss = BboxLoss(m.reg_max).to(device)
+
+        self.bbox_loss = BboxLoss(m.reg_max).to(device)
         self.proj = torch.arange(m.reg_max, dtype=torch.float, device=device)
+
+        cdpa = model_yaml.get("cdpa", {}) or {}
+        self.cdpa_enabled = bool(cdpa.get("enabled", False))
+        self.cdpa_mode = str(cdpa.get("mode", "full"))
+        self.cdpa_lambda_cls = float(cdpa.get("lambda_cls", 0.1))
+        self.cdpa_lambda_dfl = float(cdpa.get("lambda_dfl", 0.1))
+        self.cdpa_warmup_epochs = float(cdpa.get("warmup_epochs", 20.0))
+        self.cdpa_noise_prob = float(cdpa.get("noise_prob", 0.15))
+        self.cdpa_identity = False
+        valid_cdpa_modes = {"aug_only", "cls_only", "dfl_only", "full"}
+        if self.cdpa_enabled and self.cdpa_mode not in valid_cdpa_modes:
+            raise ValueError(f"Unknown CDPA mode '{self.cdpa_mode}', expected one of {sorted(valid_cdpa_modes)}.")
+        if not 0.0 <= self.cdpa_noise_prob <= 1.0:
+            raise ValueError(f"CDPA noise_prob must be in [0, 1], got {self.cdpa_noise_prob}.")
+        if self.cdpa_lambda_cls < 0.0 or self.cdpa_lambda_dfl < 0.0 or self.cdpa_warmup_epochs < 0.0:
+            raise ValueError("CDPA lambdas and warmup_epochs must be non-negative.")
+        self.last_cdpa_stats = self._empty_cdpa_stats()
+
+        # FPS: GT-guarded, scale/class-balanced hard-background calibration.
+        # The default remains disabled so all existing models keep the original loss.
+        fps = model_yaml.get("fps", {}) or {}
+        self.fps_enabled = bool(fps.get("enabled", False))
+        # Existing FPS configs remain v2 unless they explicitly opt into v3.
+        self.fps_variant = str(fps.get("variant", "v2")).lower()
+        self.fps_lambda = float(fps.get("lambda", 0.1))
+        self.fps_min_score = float(fps.get("min_score", 0.25))
+        self.fps_iou_thr = float(fps.get("iou_thr", 0.1))
+        self.fps_safe_region_scale = float(fps.get("safe_region_scale", 1.5))
+        self.fps_per_level_k = int(fps.get("per_level_k", 32))
+        self.fps_per_class_k = int(fps.get("per_class_k", 8))
+        self.fps_warmup_start = float(fps.get("warmup_start", 10.0))
+        self.fps_warmup_end = float(fps.get("warmup_end", 30.0))
+        if self.fps_lambda < 0.0 or not 0.0 <= self.fps_min_score <= 1.0:
+            raise ValueError("FPS lambda must be non-negative and min_score must be in [0, 1].")
+        if not 0.0 <= self.fps_iou_thr <= 1.0:
+            raise ValueError("FPS iou_thr must be in [0, 1].")
+        if self.fps_safe_region_scale < 1.0:
+            raise ValueError("FPS safe_region_scale must be at least 1.0.")
+        if self.fps_per_level_k < 1 or self.fps_per_class_k < 1:
+            raise ValueError("FPS per-level and per-class caps must be positive.")
+        if self.fps_warmup_start < 0.0 or self.fps_warmup_end < self.fps_warmup_start:
+            raise ValueError("FPS warmup_end must be >= warmup_start >= 0.")
+        if self.fps_variant not in {"v2", "v3"}:
+            raise ValueError(f"Unknown FPS variant '{self.fps_variant}', expected 'v2' or 'v3'.")
+        self.last_fps_stats = self._empty_fps_stats()
+
+        self.updates = 0
+
+    def update(self) -> None:
+        """Advance epoch-based schedules used by optional training-only losses."""
+        self.updates += 1
+
+    def _empty_fps_stats(self) -> dict[str, Any]:
+        """Return neutral FPS diagnostics without synchronizing the training device."""
+        zero = torch.zeros((), device=self.device)
+        return {
+            "enabled": self.fps_enabled,
+            "variant": self.fps_variant,
+            "epoch": 0.0,
+            "warmup_factor": zero,
+            "num_candidates": zero,
+            "num_selected": zero,
+            "selected_score_mean": zero,
+            "selected_score_max": zero,
+            "selected_score_p25": zero,
+            "selected_score_p50": zero,
+            "selected_score_p75": zero,
+            "selected_score_p90": zero,
+            "selected_score_p95": zero,
+            "loss_fps": zero,
+            "weighted_fps": zero,
+            "r_fps": zero,
+            "max_iou_mean": zero,
+        }
+
+    def _fps_warmup_factor(self) -> float:
+        """Return the epoch-based FPS warmup factor shared by FPS-v2 and FPS-v3."""
+        if not self.fps_enabled:
+            return 0.0
+        epoch = float(self.updates)
+        if self.fps_warmup_end <= self.fps_warmup_start:
+            return 1.0
+        if epoch <= self.fps_warmup_start:
+            return 0.0
+        if epoch >= self.fps_warmup_end:
+            return 1.0
+        return (epoch - self.fps_warmup_start) / (self.fps_warmup_end - self.fps_warmup_start)
+
+    @staticmethod
+    def _fps_max_iou(pred_boxes: torch.Tensor, gt_boxes: torch.Tensor, mask_gt: torch.Tensor) -> torch.Tensor:
+        """Compute detached max axis-aligned IoU from each prediction to same-image valid GT boxes."""
+        batch_size, num_anchors = pred_boxes.shape[:2]
+        if gt_boxes.shape[1] == 0:
+            return pred_boxes.new_zeros((batch_size, num_anchors), dtype=torch.float32)
+
+        pred = pred_boxes.float().unsqueeze(2)  # (B, A, 1, 4)
+        gt = gt_boxes.float().unsqueeze(1)  # (B, 1, M, 4)
+        inter_lt = torch.maximum(pred[..., :2], gt[..., :2])
+        inter_rb = torch.minimum(pred[..., 2:], gt[..., 2:])
+        inter_wh = (inter_rb - inter_lt).clamp_min(0.0)
+        inter = inter_wh[..., 0] * inter_wh[..., 1]
+        pred_area = (pred[..., 2] - pred[..., 0]).clamp_min(0.0) * (
+            pred[..., 3] - pred[..., 1]
+        ).clamp_min(0.0)
+        gt_area = (gt[..., 2] - gt[..., 0]).clamp_min(0.0) * (gt[..., 3] - gt[..., 1]).clamp_min(0.0)
+        iou = inter / (pred_area + gt_area - inter).clamp_min(1e-6)
+        valid_gt = mask_gt.squeeze(-1).bool().unsqueeze(1)
+        iou = iou.masked_fill(~valid_gt, 0.0)
+        return iou.max(dim=-1).values
+
+    def _fps_candidate_mask(
+        self,
+        pred_scores: torch.Tensor,
+        pred_bboxes: torch.Tensor,
+        anchor_points: torch.Tensor,
+        stride_tensor: torch.Tensor,
+        gt_bboxes: torch.Tensor,
+        mask_gt: torch.Tensor,
+        fg_mask: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Build conservative FPS-v2 candidates using detached score, IoU and GT-center protection."""
+        with torch.no_grad():
+            probabilities = pred_scores.detach().float().sigmoid()
+            p_max, pred_class = probabilities.max(dim=-1)
+            pred_boxes_img = pred_bboxes.detach().float() * stride_tensor.detach().float()
+            max_iou = self._fps_max_iou(pred_boxes_img, gt_bboxes, mask_gt)
+
+            # Protect a 1.5x GT neighborhood using anchor geometry. This remains useful before boxes are reliable.
+            centers = (anchor_points.detach().float() * stride_tensor.detach().float()).view(1, 1, -1, 2)
+            if gt_bboxes.shape[1] == 0:
+                near_gt = torch.zeros_like(fg_mask, dtype=torch.bool)
+            else:
+                gt = gt_bboxes.float().unsqueeze(2)
+                gt_center = 0.5 * (gt[..., :2] + gt[..., 2:])
+                gt_half = 0.5 * (gt[..., 2:] - gt[..., :2]).clamp_min(0.0) * self.fps_safe_region_scale
+                inside = (centers[..., :2] >= gt_center - gt_half) & (centers[..., :2] <= gt_center + gt_half)
+                inside = inside.all(dim=-1)
+                inside &= mask_gt.squeeze(-1).bool().unsqueeze(-1)
+                near_gt = inside.any(dim=1)
+
+            # ``fg_mask`` should normally be boolean, but some assigner/model
+            # paths may provide a 0/1 floating mask.  Keep FPS selection
+            # semantically identical while making the inversion dtype-safe.
+            fg_mask_bool = fg_mask.detach().bool()
+            candidate = (
+                (~fg_mask_bool)
+                & (p_max >= self.fps_min_score)
+                & (max_iou < self.fps_iou_thr)
+                & (~near_gt)
+            )
+        return candidate, p_max, pred_class, max_iou
+
+    def _fps_select_indices(
+        self,
+        candidate: torch.Tensor,
+        p_max: torch.Tensor,
+        pred_class: torch.Tensor,
+        level_sizes: list[int],
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Select at most per-class/per-level hard backgrounds without backpropagating through selection."""
+        batch_size, num_anchors = candidate.shape
+        num_classes = self.nc
+        selected_batch, selected_anchor, selected_class, selected_score = [], [], [], []
+        offset = 0
+        for level_size in level_sizes:
+            end = offset + level_size
+            level_candidate = candidate[:, offset:end]
+            level_scores = p_max[:, offset:end]
+            level_classes = pred_class[:, offset:end]
+            k_class = min(self.fps_per_class_k, level_size)
+            class_values, class_indices, class_ids, class_valid = [], [], [], []
+            for class_id in range(num_classes):
+                mask = level_candidate & level_classes.eq(class_id)
+                values, indices = torch.topk(
+                    level_scores.masked_fill(~mask, float("-inf")), k=k_class, dim=1, largest=True, sorted=True
+                )
+                valid = torch.isfinite(values) & (values >= self.fps_min_score)
+                class_values.append(values)
+                class_indices.append(indices + offset)
+                class_ids.append(torch.full_like(indices, class_id))
+                class_valid.append(valid)
+
+            values = torch.cat(class_values, dim=1)
+            indices = torch.cat(class_indices, dim=1)
+            class_ids = torch.cat(class_ids, dim=1)
+            valid = torch.cat(class_valid, dim=1)
+            k_level = min(self.fps_per_level_k, values.shape[1])
+            values, order = torch.topk(values, k=k_level, dim=1, largest=True, sorted=True)
+            indices = indices.gather(1, order)
+            class_ids = class_ids.gather(1, order)
+            valid = valid.gather(1, order) & torch.isfinite(values)
+
+            batch_indices = torch.arange(batch_size, device=candidate.device).view(-1, 1).expand_as(valid)
+            selected_batch.append(batch_indices[valid])
+            selected_anchor.append(indices[valid])
+            selected_class.append(class_ids[valid])
+            selected_score.append(values[valid])
+            offset = end
+
+        if not selected_batch:
+            empty = torch.empty(0, dtype=torch.long, device=candidate.device)
+            return empty, empty, empty, p_max.new_empty(0)
+        return (
+            torch.cat(selected_batch),
+            torch.cat(selected_anchor),
+            torch.cat(selected_class),
+            torch.cat(selected_score),
+        )
+
+    def _fps_loss(
+        self,
+        pred_scores: torch.Tensor,
+        pred_bboxes: torch.Tensor,
+        anchor_points: torch.Tensor,
+        stride_tensor: torch.Tensor,
+        gt_bboxes: torch.Tensor,
+        mask_gt: torch.Tensor,
+        fg_mask: torch.Tensor,
+        level_sizes: list[int],
+    ) -> torch.Tensor:
+        """Compute the configured FPS margin suppression on selected hard-background class logits."""
+        warmup_factor = self._fps_warmup_factor()
+        if warmup_factor <= 0.0 or self.fps_lambda <= 0.0:
+            # Do not derive a neutral zero from a large FP16 reduction: the sum can
+            # overflow to Inf, and Inf * 0 would then produce NaN in validation.
+            zero = pred_scores.new_zeros(())
+            self.last_fps_stats = {
+                "enabled": True,
+                "variant": self.fps_variant,
+                "epoch": float(self.updates),
+                "warmup_factor": pred_scores.new_tensor(warmup_factor).detach(),
+                "num_candidates": pred_scores.new_zeros(()),
+                "num_selected": pred_scores.new_zeros(()),
+                "selected_score_mean": pred_scores.new_zeros(()),
+                "selected_score_max": pred_scores.new_zeros(()),
+                "selected_score_p25": pred_scores.new_zeros(()),
+                "selected_score_p50": pred_scores.new_zeros(()),
+                "selected_score_p75": pred_scores.new_zeros(()),
+                "selected_score_p90": pred_scores.new_zeros(()),
+                "selected_score_p95": pred_scores.new_zeros(()),
+                "loss_fps": zero.detach(),
+                "weighted_fps": zero.detach(),
+                "r_fps": zero.detach(),
+                "max_iou_mean": pred_scores.new_zeros(()),
+            }
+            return zero
+
+        candidate, p_max, pred_class, max_iou = self._fps_candidate_mask(
+            pred_scores, pred_bboxes, anchor_points, stride_tensor, gt_bboxes, mask_gt, fg_mask
+        )
+        batch_indices, anchor_indices, class_indices, selected_scores = self._fps_select_indices(
+            candidate, p_max, pred_class, level_sizes
+        )
+        if batch_indices.numel() == 0 or warmup_factor <= 0.0:
+            zero = pred_scores.new_zeros(())
+            self.last_fps_stats = {
+                "enabled": True,
+                "variant": self.fps_variant,
+                "epoch": float(self.updates),
+                "warmup_factor": pred_scores.new_tensor(warmup_factor).detach(),
+                "num_candidates": candidate.sum().detach(),
+                "num_selected": pred_scores.new_zeros(()),
+                "selected_score_mean": pred_scores.new_zeros(()),
+                "selected_score_max": pred_scores.new_zeros(()),
+                "selected_score_p25": pred_scores.new_zeros(()),
+                "selected_score_p50": pred_scores.new_zeros(()),
+                "selected_score_p75": pred_scores.new_zeros(()),
+                "selected_score_p90": pred_scores.new_zeros(()),
+                "selected_score_p95": pred_scores.new_zeros(()),
+                "loss_fps": zero.detach(),
+                "weighted_fps": zero.detach(),
+                "r_fps": zero.detach(),
+                "max_iou_mean": max_iou[candidate].mean().detach() if candidate.any() else pred_scores.new_zeros(()),
+            }
+            return zero
+
+        selected_logits = pred_scores[batch_indices, anchor_indices, class_indices]
+        if self.fps_variant == "v2":
+            # Preserve the original FPS-v2 probability-squared margin exactly.
+            selected_prob = selected_logits.float().sigmoid()
+            loss_fps = F.relu(selected_prob - self.fps_min_score).square().mean()
+        else:
+            # FPS-v3: KL/BCE margin with a probability floor. The candidate mask
+            # guarantees selected_prob >= tau, while the logit gradient p - tau
+            # does not vanish for high-confidence hard backgrounds.
+            tau = float(self.fps_min_score)
+            selected_logits_fp32 = selected_logits.float()
+            target = torch.full_like(selected_logits_fp32, tau)
+            bce_tau = F.binary_cross_entropy_with_logits(
+                selected_logits_fp32,
+                target,
+                reduction="none",
+            )
+            tau_tensor = selected_logits_fp32.new_tensor(tau)
+            entropy_tau = -(
+                tau_tensor * torch.log(tau_tensor.clamp_min(1e-6))
+                + (1.0 - tau_tensor)
+                * torch.log((1.0 - tau_tensor).clamp_min(1e-6))
+            )
+            loss_per_sample = (bce_tau - entropy_tau).clamp_min(0.0)
+            loss_fps = loss_per_sample.mean()
+        score_quantiles = torch.quantile(
+            selected_scores.float(),
+            selected_scores.new_tensor([0.25, 0.50, 0.75, 0.90, 0.95]),
+        )
+        self.last_fps_stats = {
+            "enabled": True,
+            "variant": self.fps_variant,
+            "epoch": float(self.updates),
+            "warmup_factor": pred_scores.new_tensor(warmup_factor).detach(),
+            "num_candidates": candidate.sum().detach(),
+            "num_selected": pred_scores.new_tensor(float(batch_indices.numel())).detach(),
+            "selected_score_mean": selected_scores.mean().detach(),
+            "selected_score_max": selected_scores.max().detach(),
+            "selected_score_p25": score_quantiles[0].detach(),
+            "selected_score_p50": score_quantiles[1].detach(),
+            "selected_score_p75": score_quantiles[2].detach(),
+            "selected_score_p90": score_quantiles[3].detach(),
+            "selected_score_p95": score_quantiles[4].detach(),
+            "loss_fps": loss_fps.detach(),
+            "weighted_fps": pred_scores.new_zeros(()),
+            "r_fps": pred_scores.new_zeros(()),
+            "max_iou_mean": max_iou[candidate].mean().detach() if candidate.any() else pred_scores.new_zeros(()),
+        }
+        return loss_fps.to(dtype=pred_scores.dtype)
+
+    def _empty_cdpa_stats(self) -> dict[str, Any]:
+        """Return neutral CDPA diagnostics without synchronizing the training device."""
+        zero = torch.zeros((), device=self.device)
+        return {
+            "mode": self.cdpa_mode,
+            "epoch": 0.0,
+            "warmup_factor": 0.0,
+            "num_positive": zero,
+            "quality_sum": zero,
+            "loss_ref": zero,
+            "loss_deg": zero,
+            "loss_cls_align": zero,
+            "loss_dfl_align": zero,
+            "cls_probability_drift": zero,
+            "dfl_js_left": zero,
+            "dfl_js_top": zero,
+            "dfl_js_right": zero,
+            "dfl_js_bottom": zero,
+            "dfl_js_mean": zero,
+            "teacher_detached": True,
+            "ref_scores_shape": (),
+            "deg_scores_shape": (),
+            "ref_dfl_shape": (),
+            "deg_dfl_shape": (),
+        }
+
+    @staticmethod
+    def _split_cdpa_predictions(preds: dict[str, Any], batch_size: int) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Split a nested raw prediction dictionary from 2B into reference and degraded halves."""
+
+        def split_value(value):
+            if isinstance(value, torch.Tensor):
+                if value.shape[0] != 2 * batch_size:
+                    raise RuntimeError(
+                        f"CDPA expected prediction batch {2 * batch_size}, got tensor shape {tuple(value.shape)}."
+                    )
+                return value[:batch_size], value[batch_size:]
+            if isinstance(value, list):
+                split = [split_value(item) for item in value]
+                return [item[0] for item in split], [item[1] for item in split]
+            if isinstance(value, tuple):
+                split = [split_value(item) for item in value]
+                return tuple(item[0] for item in split), tuple(item[1] for item in split)
+            raise TypeError(f"Unsupported CDPA prediction value type: {type(value).__name__}.")
+
+        ref, deg = {}, {}
+        for key, value in preds.items():
+            ref[key], deg[key] = split_value(value)
+        return ref, deg
+
+    @staticmethod
+    def _cdpa_gaussian_blur(x: torch.Tensor, severity_mix: torch.Tensor) -> torch.Tensor:
+        """Apply per-image Gaussian blur spanning DUO-C severity 1-2 with reflection padding."""
+        batch_size, channels, height, width = x.shape
+        sigma = 0.8 + 0.6 * severity_mix.view(batch_size, 1, 1)
+        coords = torch.arange(-2, 3, device=x.device, dtype=x.dtype)
+        yy, xx = torch.meshgrid(coords, coords, indexing="ij")
+        radius_sq = (xx.square() + yy.square()).view(1, 5, 5)
+        kernels = torch.exp(-radius_sq / (2.0 * sigma.square()))
+        use_kernel3 = severity_mix.view(batch_size, 1, 1) < 0.5
+        kernel3_support = ((xx.abs() <= 1) & (yy.abs() <= 1)).view(1, 5, 5)
+        kernels = torch.where(use_kernel3 & ~kernel3_support, torch.zeros_like(kernels), kernels)
+        kernels = kernels / kernels.sum(dim=(1, 2), keepdim=True).clamp_min(1e-12)
+        weights = kernels[:, None].repeat_interleave(channels, dim=0)
+        x_pad = F.pad(x, (2, 2, 2, 2), mode="reflect")
+        blurred = F.conv2d(
+            x_pad.reshape(1, batch_size * channels, height + 4, width + 4),
+            weights,
+            groups=batch_size * channels,
+        )
+        return blurred.view(batch_size, channels, height, width)
+
+    def build_cdpa_degraded_view(self, reference: torch.Tensor) -> torch.Tensor:
+        """Build one randomly selected severity-1-to-2 photometric degradation per image."""
+        if self.cdpa_identity:
+            return reference.clone()
+
+        batch_size = reference.shape[0]
+        parameter_shape = (batch_size, 1, 1, 1)
+        severity_mix = torch.rand(parameter_shape, device=reference.device, dtype=reference.dtype)
+        corruption = torch.randint(0, 4, parameter_shape, device=reference.device)
+
+        channel_s1 = reference.new_tensor([0.8, 0.93, 0.98]).view(1, 3, 1, 1)
+        channel_s2 = reference.new_tensor([0.6, 0.85, 0.95]).view(1, 3, 1, 1)
+        channel_view = reference * (channel_s1 + severity_mix * (channel_s2 - channel_s1))
+
+        transmission = 0.85 - 0.15 * severity_mix
+        ambient = reference.new_tensor([0.15, 0.45, 0.55]).view(1, 3, 1, 1)
+        backscatter_view = transmission * reference + (1.0 - transmission) * ambient
+
+        contrast_scale = 0.8 - 0.2 * severity_mix
+        spatial_mean = reference.mean(dim=(2, 3), keepdim=True)
+        contrast_view = spatial_mean + contrast_scale * (reference - spatial_mean)
+        blur_view = self._cdpa_gaussian_blur(reference, severity_mix)
+
+        degraded = torch.where(corruption == 0, channel_view, reference)
+        degraded = torch.where(corruption == 1, backscatter_view, degraded)
+        degraded = torch.where(corruption == 2, contrast_view, degraded)
+        degraded = torch.where(corruption == 3, blur_view, degraded)
+
+        noise_mask = (torch.rand(parameter_shape, device=reference.device) < self.cdpa_noise_prob).to(reference.dtype)
+        noise_sigma = 0.005 + 0.005 * torch.rand(parameter_shape, device=reference.device, dtype=reference.dtype)
+        return (degraded + noise_mask * noise_sigma * torch.randn_like(degraded)).clamp(0.0, 1.0)
+
+    def _cdpa_alignment_losses(self, preds_ref, preds_deg, fg_mask, target_scores):
+        """Compute quality-weighted classification BCE and four-side DFL JS consistency."""
+        scores_ref = preds_ref["scores"].permute(0, 2, 1).contiguous()
+        scores_deg = preds_deg["scores"].permute(0, 2, 1).contiguous()
+        dfl_ref = preds_ref["boxes"].permute(0, 2, 1).contiguous()
+        dfl_deg = preds_deg["boxes"].permute(0, 2, 1).contiguous()
+        batch_size, anchors, dfl_channels = dfl_ref.shape
+        if scores_ref.shape != scores_deg.shape or dfl_ref.shape != dfl_deg.shape:
+            raise RuntimeError("CDPA reference/degraded prediction shapes must be identical.")
+        if dfl_channels != 4 * self.reg_max:
+            raise RuntimeError(f"CDPA expected DFL channels={4 * self.reg_max}, got {dfl_channels}.")
+        if fg_mask.shape != (batch_size, anchors):
+            raise RuntimeError(f"CDPA fg_mask shape {tuple(fg_mask.shape)} does not match {(batch_size, anchors)}.")
+
+        quality = target_scores.sum(dim=-1)[fg_mask].detach().float()
+        quality_sum = quality.sum().clamp_min(1e-6)
+        if not fg_mask.any():
+            zero = scores_deg.sum() * 0.0
+            diagnostics = {
+                "quality_sum": quality_sum.detach(),
+                "cls_probability_drift": zero.detach(),
+                "dfl_js_side": torch.zeros(4, device=scores_deg.device),
+                "teacher_detached": True,
+                "scores_ref_shape": tuple(scores_ref.shape),
+                "scores_deg_shape": tuple(scores_deg.shape),
+                "dfl_ref_shape": (batch_size, anchors, 4, self.reg_max),
+                "dfl_deg_shape": (batch_size, anchors, 4, self.reg_max),
+            }
+            return zero, zero, diagnostics
+
+        teacher_cls = scores_ref[fg_mask].float().sigmoid().detach()
+        student_cls_logits = scores_deg[fg_mask].float()
+        cls_per_anchor = F.binary_cross_entropy_with_logits(
+            student_cls_logits, teacher_cls, reduction="none"
+        ).mean(dim=-1)
+        loss_cls_align = (cls_per_anchor * quality).sum() / quality_sum
+
+        teacher_dfl = dfl_ref.view(batch_size, anchors, 4, self.reg_max)[fg_mask].float().softmax(-1).detach()
+        student_dfl = dfl_deg.view(batch_size, anchors, 4, self.reg_max)[fg_mask].float().softmax(-1)
+        mixture = 0.5 * (teacher_dfl + student_dfl)
+        js_per_side = 0.5 * (
+            (teacher_dfl * (torch.log(teacher_dfl + 1e-9) - torch.log(mixture + 1e-9))).sum(dim=-1)
+            + (student_dfl * (torch.log(student_dfl + 1e-9) - torch.log(mixture + 1e-9))).sum(dim=-1)
+        )
+        js_per_anchor = js_per_side.mean(dim=-1)
+        loss_dfl_align = (js_per_anchor * quality).sum() / quality_sum
+        diagnostics = {
+            "quality_sum": quality_sum.detach(),
+            "cls_probability_drift": (teacher_cls - student_cls_logits.sigmoid()).abs().mean().detach(),
+            "dfl_js_side": js_per_side.mean(dim=0).detach(),
+            "teacher_detached": not teacher_cls.requires_grad and not teacher_dfl.requires_grad,
+            "scores_ref_shape": tuple(scores_ref.shape),
+            "scores_deg_shape": tuple(scores_deg.shape),
+            "dfl_ref_shape": tuple(dfl_ref.view(batch_size, anchors, 4, self.reg_max).shape),
+            "dfl_deg_shape": tuple(dfl_deg.view(batch_size, anchors, 4, self.reg_max).shape),
+        }
+        return loss_cls_align, loss_dfl_align, diagnostics
+
+    def cdpa_loss(self, model, batch, epoch=0.0):
+        """Run one 2B forward and combine standard two-view detection losses with CDPA alignment."""
+        reference = batch["img"]
+        batch_size = reference.shape[0]
+        degraded = self.build_cdpa_degraded_view(reference)
+        preds_2b = self.parse_output(model.forward(torch.cat((reference, degraded), dim=0)))
+        preds_ref, preds_deg = self._split_cdpa_predictions(preds_2b, batch_size)
+
+        assigned_ref, loss_ref, loss_ref_detach = self.get_assigned_targets_and_loss(preds_ref, batch)
+        fg_mask = assigned_ref[0]
+        target_scores_ref = self.last_target_scores_raw
+        _, loss_deg, loss_deg_detach = self.get_assigned_targets_and_loss(preds_deg, batch)
+        loss_cls_align, loss_dfl_align, diagnostics = self._cdpa_alignment_losses(
+            preds_ref, preds_deg, fg_mask, target_scores_ref
+        )
+
+        warmup_factor = (
+            1.0
+            if self.cdpa_warmup_epochs <= 0
+            else min(max(float(epoch) / self.cdpa_warmup_epochs, 0.0), 1.0)
+        )
+        lambda_cls = self.cdpa_lambda_cls * warmup_factor if self.cdpa_mode in {"cls_only", "full"} else 0.0
+        lambda_dfl = self.cdpa_lambda_dfl * warmup_factor if self.cdpa_mode in {"dfl_only", "full"} else 0.0
+        loss = 0.5 * (loss_ref + loss_deg)
+        loss_items = 0.5 * (loss_ref_detach + loss_deg_detach)
+        loss[1] += lambda_cls * loss_cls_align
+        loss[2] += lambda_dfl * loss_dfl_align
+        loss_items[1] += lambda_cls * loss_cls_align.detach()
+        loss_items[2] += lambda_dfl * loss_dfl_align.detach()
+        js_side = diagnostics["dfl_js_side"]
+        self.last_cdpa_stats = {
+            "mode": self.cdpa_mode,
+            "epoch": float(epoch),
+            "warmup_factor": warmup_factor,
+            "num_positive": fg_mask.sum().detach(),
+            "quality_sum": diagnostics["quality_sum"],
+            "loss_ref": loss_ref.sum().detach(),
+            "loss_deg": loss_deg.sum().detach(),
+            "loss_cls_align": loss_cls_align.detach(),
+            "loss_dfl_align": loss_dfl_align.detach(),
+            "cls_probability_drift": diagnostics["cls_probability_drift"],
+            "dfl_js_left": js_side[0],
+            "dfl_js_top": js_side[1],
+            "dfl_js_right": js_side[2],
+            "dfl_js_bottom": js_side[3],
+            "dfl_js_mean": js_side.mean(),
+            "teacher_detached": diagnostics["teacher_detached"],
+            "ref_scores_shape": diagnostics["scores_ref_shape"],
+            "deg_scores_shape": diagnostics["scores_deg_shape"],
+            "ref_dfl_shape": diagnostics["dfl_ref_shape"],
+            "deg_dfl_shape": diagnostics["dfl_deg_shape"],
+        }
+        return loss * batch_size, loss_items
 
     def preprocess(self, targets: torch.Tensor, batch_size: int, scale_tensor: torch.Tensor) -> torch.Tensor:
         """Preprocess targets by converting to tensor format and scaling coordinates."""
@@ -734,13 +971,47 @@ class v8DetectionLoss:
             mask_gt,
         )
 
-        target_scores_sum = max(target_scores.sum(), 1)
+        target_scores_raw = target_scores
+        self.last_target_scores_raw = target_scores_raw.detach()
+        target_scores_sum = max(target_scores_raw.sum(), 1)
 
         # Cls loss with optional class weighting
-        bce_loss = self.bce(pred_scores, target_scores.to(dtype))  # (bs, num_anchors, nc)
+        bce_loss = self.bce(pred_scores, target_scores_raw.to(dtype))  # (bs, num_anchors, nc)
         if self.class_weights is not None:
-            bce_loss *= self.class_weights
+            if self.class_weights_positive_only:
+                positive_weight = 1.0 + (self.class_weights - 1.0) * target_scores_raw.gt(0).to(dtype)
+                bce_loss *= positive_weight
+            else:
+                bce_loss *= self.class_weights
         loss[1] = bce_loss.sum() / target_scores_sum  # BCE
+
+        # FPS: only suppress conservative hard-background candidates.
+        if self.fps_enabled:
+            level_sizes = [int(feat.shape[2] * feat.shape[3]) for feat in preds["feats"]]
+            if sum(level_sizes) != pred_scores.shape[1]:
+                raise RuntimeError(
+                    f"FPS level sizes {level_sizes} do not match prediction anchors {pred_scores.shape[1]}."
+                )
+            loss_fps = self._fps_loss(
+                pred_scores,
+                pred_bboxes,
+                anchor_points,
+                stride_tensor,
+                gt_bboxes,
+                mask_gt,
+                fg_mask,
+                level_sizes,
+            )
+            warmup_factor = self.last_fps_stats["warmup_factor"]
+            # Keep the raw BCE denominator for the diagnostic ratio before FPS
+            # is added. The loss path itself remains differentiable through the
+            # selected FPS logits.
+            loss_bce_for_ratio = loss[1].detach().float()
+            weighted_fps = self.fps_lambda * warmup_factor * loss_fps
+            loss[1] = loss[1] + weighted_fps
+            weighted_fps_detached = weighted_fps.detach().float()
+            self.last_fps_stats["weighted_fps"] = weighted_fps_detached
+            self.last_fps_stats["r_fps"] = weighted_fps_detached / (loss_bce_for_ratio + 1e-9)
 
         # Bbox loss
         if fg_mask.sum():
@@ -749,12 +1020,11 @@ class v8DetectionLoss:
                 pred_bboxes,
                 anchor_points,
                 target_bboxes / stride_tensor,
-                target_scores,
+                target_scores_raw,
                 target_scores_sum,
                 fg_mask,
                 imgsz,
                 stride_tensor,
-                feats=preds["feats"],
             )
 
         loss[0] *= self.hyp.box  # box gain
@@ -785,6 +1055,182 @@ class v8DetectionLoss:
         batch_size = preds["boxes"].shape[0]
         loss, loss_detach = self.get_assigned_targets_and_loss(preds, batch)[1:]
         return loss * batch_size, loss_detach
+
+
+class SBRHLoss(v8DetectionLoss):
+    """SBRH loss with one final TAL assignment shared by coarse and refined P3 boxes."""
+
+    def __init__(self, model: torch.nn.Module, tal_topk: int = 10, tal_topk2: int | None = None):
+        """Initialize the SBRH loss using the unchanged YOLO detection gains and assigner settings."""
+        super().__init__(model, tal_topk, tal_topk2)
+        sbrh = getattr(model, "yaml", {}).get("sbrh", {}) or {}
+        self.p3_final_only = bool(sbrh.get("p3_final_only", False))
+        if self.cdpa_enabled or self.fps_enabled:
+            raise ValueError("SBRHLoss requires CDPA and FPS to be disabled.")
+
+    def _bbox_loss_slice(
+        self,
+        pred_dist: torch.Tensor,
+        pred_bboxes: torch.Tensor,
+        anchor_points: torch.Tensor,
+        target_bboxes: torch.Tensor,
+        target_scores: torch.Tensor,
+        target_scores_sum: torch.Tensor,
+        fg_mask: torch.Tensor,
+        imgsz: torch.Tensor,
+        stride: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Compute unchanged CIoU/DFL terms for one contiguous scale range."""
+        if not fg_mask.any():
+            zero = pred_dist.sum() * 0.0
+            return zero, zero
+        return self.bbox_loss(
+            pred_dist,
+            pred_bboxes,
+            anchor_points,
+            target_bboxes / stride,
+            target_scores,
+            target_scores_sum,
+            fg_mask,
+            imgsz,
+            stride,
+        )
+
+    def get_assigned_targets_and_loss(self, preds: dict[str, torch.Tensor], batch: dict[str, Any]) -> tuple:
+        """Assign once from Z1 and reuse all targets for the selected P3 and P4/P5 losses."""
+        if "boxes0" not in preds:
+            raise KeyError("SBRHLoss expects the SBRHDetect output key 'boxes0'.")
+
+        loss = torch.zeros(3, device=self.device)
+        pred_distri1 = preds["boxes"].permute(0, 2, 1).contiguous()
+        pred_distri0 = preds["boxes0"].permute(0, 2, 1).contiguous()
+        pred_scores = preds["scores"].permute(0, 2, 1).contiguous()
+        if pred_distri0.shape != pred_distri1.shape:
+            raise ValueError(f"SBRH boxes0/boxes shape mismatch: {pred_distri0.shape} vs {pred_distri1.shape}.")
+
+        anchor_points, stride_tensor = make_anchors(preds["feats"], self.stride, 0.5)
+        dtype = pred_scores.dtype
+        batch_size = pred_scores.shape[0]
+        imgsz = torch.tensor(preds["feats"][0].shape[2:], device=self.device, dtype=dtype) * self.stride[0]
+
+        targets = torch.cat((batch["batch_idx"].view(-1, 1), batch["cls"].view(-1, 1), batch["bboxes"]), 1)
+        targets = self.preprocess(targets.to(self.device), batch_size, scale_tensor=imgsz[[1, 0, 1, 0]])
+        gt_labels, gt_bboxes = targets.split((1, 4), 2)
+        mask_gt = gt_bboxes.sum(2, keepdim=True).gt_(0.0)
+
+        pred_bboxes1 = self.bbox_decode(anchor_points, pred_distri1)
+        pred_bboxes0 = None if self.p3_final_only else self.bbox_decode(anchor_points, pred_distri0)
+        _, target_bboxes, target_scores_raw, fg_mask, target_gt_idx = self.assigner(
+            pred_scores.detach().sigmoid(),
+            (pred_bboxes1.detach() * stride_tensor).type(gt_bboxes.dtype),
+            anchor_points * stride_tensor,
+            gt_labels,
+            gt_bboxes,
+            mask_gt,
+        )
+
+        self.last_target_scores_raw = target_scores_raw.detach()
+        target_scores_sum = max(target_scores_raw.sum(), 1)
+        bce_loss = self.bce(pred_scores, target_scores_raw.to(dtype))
+        if self.class_weights is not None:
+            if self.class_weights_positive_only:
+                positive_weight = 1.0 + (self.class_weights - 1.0) * target_scores_raw.gt(0).to(dtype)
+                bce_loss *= positive_weight
+            else:
+                bce_loss *= self.class_weights
+        loss[1] = bce_loss.sum() / target_scores_sum
+
+        p3_count = int(preds["feats"][0].shape[2] * preds["feats"][0].shape[3])
+        p3_fg = fg_mask[:, :p3_count]
+        p45_fg = fg_mask[:, p3_count:]
+        if self.p3_final_only:
+            p3_box0 = p3_dfl0 = None
+        else:
+            p3_box0, p3_dfl0 = self._bbox_loss_slice(
+                pred_distri0[:, :p3_count],
+                pred_bboxes0[:, :p3_count],
+                anchor_points[:p3_count],
+                target_bboxes[:, :p3_count],
+                target_scores_raw[:, :p3_count],
+                target_scores_sum,
+                p3_fg,
+                imgsz,
+                stride_tensor[:p3_count],
+            )
+        p3_box1, p3_dfl1 = self._bbox_loss_slice(
+            pred_distri1[:, :p3_count],
+            pred_bboxes1[:, :p3_count],
+            anchor_points[:p3_count],
+            target_bboxes[:, :p3_count],
+            target_scores_raw[:, :p3_count],
+            target_scores_sum,
+            p3_fg,
+            imgsz,
+            stride_tensor[:p3_count],
+        )
+        p45_box, p45_dfl = self._bbox_loss_slice(
+            pred_distri1[:, p3_count:],
+            pred_bboxes1[:, p3_count:],
+            anchor_points[p3_count:],
+            target_bboxes[:, p3_count:],
+            target_scores_raw[:, p3_count:],
+            target_scores_sum,
+            p45_fg,
+            imgsz,
+            stride_tensor[p3_count:],
+        )
+        if self.p3_final_only:
+            loss[0] = p3_box1 + p45_box
+            loss[2] = p3_dfl1 + p45_dfl
+        else:
+            loss[0] = 0.5 * (p3_box0 + p3_box1) + p45_box
+            loss[2] = 0.5 * (p3_dfl0 + p3_dfl1) + p45_dfl
+
+        loss[0] *= self.hyp.box
+        loss[1] *= self.hyp.cls
+        loss[2] *= self.hyp.dfl
+        return (
+            (fg_mask, target_gt_idx, target_bboxes, anchor_points, stride_tensor),
+            loss,
+            loss.detach(),
+        )
+
+
+class v8DetectionLossDGQH(v8DetectionLoss):
+    """Standard detection loss with an additional detached-distribution quality focal loss."""
+
+    def __init__(self, model: torch.nn.Module, quality_loss_weight: float = 0.5, **kwargs):
+        super().__init__(model, **kwargs)
+        self.quality_loss_weight = quality_loss_weight
+
+    def get_assigned_targets_and_loss(self, preds: dict[str, torch.Tensor], batch: dict[str, Any]) -> tuple:
+        """Reuse the unchanged detection losses and append DGQH quality loss."""
+        assigned, det_loss, _ = super().get_assigned_targets_and_loss(preds, batch)
+        fg_mask, _, target_bboxes, anchor_points, stride_tensor = assigned
+
+        quality_logit = preds["quality"]
+        expected_shape = (preds["boxes"].shape[0], preds["boxes"].shape[2], 1)
+        if tuple(quality_logit.shape) != expected_shape:
+            raise ValueError(f"DGQH quality shape must be {expected_shape}, got {tuple(quality_logit.shape)}.")
+
+        pred_distri = preds["boxes"].permute(0, 2, 1).contiguous()
+        pred_bboxes = self.bbox_decode(anchor_points, pred_distri).detach()
+        quality_target = torch.zeros_like(quality_logit)
+        if fg_mask.any():
+            target_bboxes_strided = target_bboxes / stride_tensor
+            quality_iou = bbox_iou(
+                pred_bboxes[fg_mask], target_bboxes_strided[fg_mask], xywh=False, CIoU=False
+            ).clamp_(0.0, 1.0)
+            quality_target[fg_mask] = quality_iou.reshape(-1, 1).to(quality_target.dtype)
+
+        bce = F.binary_cross_entropy_with_logits(quality_logit, quality_target, reduction="none")
+        modulator = (quality_logit.sigmoid() - quality_target).abs().pow(2)
+        num_positive = fg_mask.sum().clamp_min(1).to(quality_logit.dtype)
+        quality_loss = (bce * modulator).sum() / num_positive
+        weighted_quality_loss = quality_loss * self.quality_loss_weight
+
+        loss = torch.cat((det_loss, weighted_quality_loss.unsqueeze(0)))
+        return assigned, loss, loss.detach()
 
 
 class v8SegmentationLoss(v8DetectionLoss):

@@ -1,0 +1,11 @@
+﻿iou,class_id,class,both_correct,exp109_correct_sccf_failed,sccf_correct_exp109_failed,both_failed,total_gt
+0.5,0,holothurian,746,10,7,25,788
+0.5,1,echinus,4797,34,45,139,5015
+0.5,2,scallop,178,5,2,7,192
+0.5,3,starfish,1422,10,10,12,1454
+0.5,all,all,7143,59,64,183,7449
+0.75,0,holothurian,643,30,28,87,788
+0.75,1,echinus,4124,89,113,689,5015
+0.75,2,scallop,154,10,9,19,192
+0.75,3,starfish,1319,29,28,78,1454
+0.75,all,all,6240,158,178,873,7449

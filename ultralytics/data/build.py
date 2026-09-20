@@ -6,6 +6,8 @@ import math
 import os
 import random
 from collections.abc import Iterator
+from csv import writer
+from multiprocessing.pool import ThreadPool
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -34,8 +36,8 @@ from ultralytics.data.loaders import (
     SourceTypes,
     autocast_list,
 )
-from ultralytics.data.utils import IMG_FORMATS, VID_FORMATS
-from ultralytics.utils import RANK, colorstr
+from ultralytics.data.utils import IMG_FORMATS, VID_FORMATS, get_hash
+from ultralytics.utils import LOGGER, RANK, colorstr
 from ultralytics.utils.checks import check_file
 from ultralytics.utils.torch_utils import TORCH_2_0
 
@@ -220,6 +222,191 @@ class ContiguousDistributedSampler(torch.utils.data.Sampler):
         self.epoch = epoch
 
 
+class PDBCCurriculumSampler(torch.utils.data.Sampler):
+    """Blend natural sampling with capped inverse-domain sampling over a bounded training curriculum."""
+
+    requires_epoch_reset = True
+
+    def __init__(
+        self,
+        domain_ids: np.ndarray | list[int],
+        epochs: int,
+        warmup_epochs: int = 20,
+        ramp_epochs: int = 40,
+        restore_epochs: int = 20,
+        max_weight: float = 1.5,
+        seed: int = 0,
+        num_replicas: int | None = None,
+        rank: int | None = None,
+    ) -> None:
+        """Initialize a deterministic sampler for physics-domain balanced curriculum training."""
+        domain_ids = np.asarray(domain_ids, dtype=np.int64)
+        if domain_ids.ndim != 1 or not len(domain_ids):
+            raise ValueError("PDBC domain_ids must be a non-empty one-dimensional array.")
+        if epochs <= 0 or min(warmup_epochs, ramp_epochs, restore_epochs) < 0:
+            raise ValueError("PDBC epochs must be positive and curriculum phase lengths must be non-negative.")
+        if warmup_epochs + restore_epochs >= epochs:
+            raise ValueError("PDBC warmup_epochs + restore_epochs must be smaller than total training epochs.")
+        if max_weight < 1.0:
+            raise ValueError(f"PDBC max_weight must be >= 1.0, got {max_weight}.")
+
+        if num_replicas is None:
+            num_replicas = dist.get_world_size() if dist.is_initialized() else 1
+        if rank is None:
+            rank = dist.get_rank() if dist.is_initialized() else 0
+        if not 0 <= rank < num_replicas:
+            raise ValueError(f"PDBC rank {rank} must be in [0, {num_replicas}).")
+
+        self.domain_ids = torch.as_tensor(domain_ids, dtype=torch.long)
+        self.epochs = int(epochs)
+        self.warmup_epochs = int(warmup_epochs)
+        self.ramp_epochs = int(ramp_epochs)
+        self.restore_epochs = int(restore_epochs)
+        self.seed = int(seed)
+        self.num_replicas = int(num_replicas)
+        self.rank = int(rank)
+        self.epoch = 0
+        self.num_samples = math.ceil(len(domain_ids) / self.num_replicas)
+        self.total_size = self.num_samples * self.num_replicas
+
+        _, inverse, counts = np.unique(domain_ids, return_inverse=True, return_counts=True)
+        inverse_frequency = len(domain_ids) / (len(counts) * counts[inverse].astype(np.float64))
+        inverse_frequency = np.clip(inverse_frequency, 1.0 / max_weight, max_weight)
+        self.domain_weights = torch.as_tensor(inverse_frequency, dtype=torch.double)
+        self.domain_counts = counts
+
+    def curriculum_strength(self, epoch: int | None = None) -> float:
+        """Return the domain-balanced sampling proportion for an epoch in [0, 1]."""
+        epoch = self.epoch if epoch is None else int(epoch)
+        if epoch < self.warmup_epochs:
+            return 0.0
+        if self.ramp_epochs and epoch < self.warmup_epochs + self.ramp_epochs:
+            return min((epoch - self.warmup_epochs + 1) / self.ramp_epochs, 1.0)
+        restore_start = self.epochs - self.restore_epochs
+        if self.restore_epochs and epoch >= restore_start:
+            if self.restore_epochs == 1:
+                return 0.0
+            return max((self.epochs - 1 - epoch) / (self.restore_epochs - 1), 0.0)
+        return 1.0
+
+    def __iter__(self) -> Iterator[int]:
+        """Yield quota-balanced indices, repeating samples only when a domain quota exceeds its inventory."""
+        generator = torch.Generator().manual_seed(self.seed + self.epoch)
+        strength = self.curriculum_strength()
+        sample_weights = 1.0 + strength * (self.domain_weights - 1.0)
+        unique_domains = torch.unique(self.domain_ids, sorted=True)
+        domain_mass = torch.stack([sample_weights[self.domain_ids == domain].sum() for domain in unique_domains])
+        expected = domain_mass / domain_mass.sum() * self.total_size
+        quotas = torch.floor(expected).long()
+        remainder = self.total_size - int(quotas.sum())
+        if remainder:
+            largest_fraction = torch.argsort(expected - quotas, descending=True)[:remainder]
+            quotas[largest_fraction] += 1
+
+        sampled = []
+        for domain, quota in zip(unique_domains, quotas.tolist()):
+            candidates = torch.nonzero(self.domain_ids == domain, as_tuple=False).flatten()
+            remaining = quota
+            while remaining:
+                order = torch.randperm(len(candidates), generator=generator)
+                take = min(remaining, len(candidates))
+                sampled.extend(candidates[order[:take]].tolist())
+                remaining -= take
+        order = torch.randperm(len(sampled), generator=generator).tolist()
+        sampled = [sampled[i] for i in order]
+
+        indices = sampled[self.rank : self.total_size : self.num_replicas]
+        return iter(indices)
+
+    def __len__(self) -> int:
+        """Return the number of samples assigned to this rank."""
+        return self.num_samples
+
+    def set_epoch(self, epoch: int) -> None:
+        """Set the current epoch used by the deterministic curriculum and random generator."""
+        self.epoch = int(epoch)
+        milestones = {0, self.warmup_epochs, self.epochs - 1}
+        if self.ramp_epochs:
+            milestones.add(self.warmup_epochs + self.ramp_epochs - 1)
+        if self.restore_epochs:
+            milestones.add(self.epochs - self.restore_epochs)
+        if self.rank == 0 and self.epoch in milestones:
+            LOGGER.info(f"PDBC: epoch {self.epoch + 1}/{self.epochs}, curriculum strength={self.curriculum_strength():.3f}.")
+
+
+def _pdbc_image_metrics(im_file: str, thumbnail_size: int) -> tuple[float, float, float, float]:
+    """Measure brightness, contrast, color cast, and normalized sharpness on a small RGB thumbnail."""
+    try:
+        with Image.open(im_file) as image:
+            image = image.convert("RGB")
+            image.thumbnail((thumbnail_size, thumbnail_size), Image.Resampling.BILINEAR)
+            rgb = np.asarray(image, dtype=np.float32) / 255.0
+    except Exception as error:
+        raise RuntimeError(f"PDBC could not read image '{im_file}': {error}") from error
+
+    channel_mean = rgb.mean(axis=(0, 1))
+    luminance = 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
+    brightness = float(luminance.mean())
+    contrast = float(luminance.std())
+    color_cast = float(channel_mean.max() - channel_mean.min())
+    gradient = np.abs(np.diff(luminance, axis=0)).mean() + np.abs(np.diff(luminance, axis=1)).mean()
+    sharpness = float(gradient / max(contrast, 1e-6))
+    return brightness, contrast, color_cast, sharpness
+
+
+def build_pdbc_domains(
+    im_files: list[str],
+    cache_path: str | Path,
+    bins: int = 2,
+    thumbnail_size: int = 64,
+) -> np.ndarray:
+    """Assign images to appearance domains and cache the deterministic result in the run directory."""
+    if bins < 2:
+        raise ValueError(f"PDBC bins must be >= 2, got {bins}.")
+    if thumbnail_size < 16:
+        raise ValueError(f"PDBC thumbnail_size must be >= 16, got {thumbnail_size}.")
+
+    cache_path = Path(cache_path)
+    fingerprint = f"{get_hash(im_files)}:{bins}:{thumbnail_size}"
+    if cache_path.exists():
+        try:
+            with np.load(cache_path, allow_pickle=False) as cache:
+                if str(cache["fingerprint"].item()) == fingerprint:
+                    domain_ids = cache["domain_ids"].astype(np.int64)
+                    if len(domain_ids) == len(im_files):
+                        return domain_ids
+        except Exception as error:
+            LOGGER.warning(f"PDBC ignored invalid cache '{cache_path}': {error}")
+
+    LOGGER.info(f"PDBC: scoring {len(im_files)} training images into physics-aware appearance domains...")
+    workers = min(8, os.cpu_count() or 1)
+    with ThreadPool(workers) as pool:
+        metrics = np.asarray(pool.starmap(_pdbc_image_metrics, ((f, thumbnail_size) for f in im_files)))
+
+    raw_ids = np.zeros(len(im_files), dtype=np.int64)
+    for metric in metrics.T:
+        thresholds = np.quantile(metric, np.arange(1, bins) / bins)
+        raw_ids = raw_ids * bins + np.searchsorted(thresholds, metric, side="right")
+    _, domain_ids = np.unique(raw_ids, return_inverse=True)
+    domain_ids = domain_ids.astype(np.int64)
+
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(cache_path, fingerprint=fingerprint, domain_ids=domain_ids, metrics=metrics)
+    report_path = cache_path.with_suffix(".csv")
+    with report_path.open("w", newline="", encoding="utf-8") as report:
+        csv_writer = writer(report)
+        csv_writer.writerow(("im_file", "domain", "brightness", "contrast", "color_cast", "sharpness"))
+        for im_file, domain_id, values in zip(im_files, domain_ids, metrics):
+            csv_writer.writerow((im_file, int(domain_id), *(f"{value:.8f}" for value in values)))
+
+    counts = np.bincount(domain_ids)
+    LOGGER.info(
+        f"PDBC: built {len(counts)} domains with counts={counts.tolist()}; "
+        f"cache='{cache_path}', report='{report_path}'."
+    )
+    return domain_ids
+
+
 def seed_worker(worker_id: int) -> None:
     """Set dataloader worker seed for reproducibility across worker processes."""
     worker_seed = torch.initial_seed() % 2**32
@@ -314,6 +501,7 @@ def build_dataloader(
     rank: int = -1,
     drop_last: bool = False,
     pin_memory: bool = True,
+    sampler: torch.utils.data.Sampler | None = None,
 ) -> InfiniteDataLoader:
     """Create and return an InfiniteDataLoader for training or validation.
 
@@ -325,6 +513,7 @@ def build_dataloader(
         rank (int, optional): Process rank in distributed training. -1 for single-GPU training.
         drop_last (bool, optional): Whether to drop the last incomplete batch.
         pin_memory (bool, optional): Whether to use pinned memory for dataloader.
+        sampler (Sampler, optional): Explicit sampler. When provided, automatic shuffling/distributed sampling is off.
 
     Returns:
         (InfiniteDataLoader): A dataloader that can be used for training or validation.
@@ -337,13 +526,14 @@ def build_dataloader(
     batch = min(batch, len(dataset))
     nd = torch.cuda.device_count()  # number of CUDA devices
     nw = min(os.cpu_count() // max(nd, 1), workers)  # number of workers
-    sampler = (
-        None
-        if rank == -1
-        else distributed.DistributedSampler(dataset, shuffle=shuffle)
-        if shuffle
-        else ContiguousDistributedSampler(dataset)
-    )
+    if sampler is None:
+        sampler = (
+            None
+            if rank == -1
+            else distributed.DistributedSampler(dataset, shuffle=shuffle)
+            if shuffle
+            else ContiguousDistributedSampler(dataset)
+        )
     generator = torch.Generator()
     generator.manual_seed(6148914691236517205 + RANK)
     return InfiniteDataLoader(

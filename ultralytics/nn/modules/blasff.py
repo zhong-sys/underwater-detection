@@ -34,14 +34,8 @@ class BLASFF(nn.Module):
            fusion_scale init 0 → output = aligned_target at epoch 0
     """
 
-    def __init__(self, in_channels: list[int], target_level: int = 0, init_gate: float = -1.0):
-        """Args:
-            in_channels: [c3, c4, c5]
-            target_level: 0=P3, 1=P4, 2=P5
-            init_gate: initial value for fusion gate logit.
-                       -3.0 (sigmoid≈0.05): conservative, preserve fine details (P3)
-                       -1.0 (sigmoid≈0.27): moderate cross-scale fusion (P4, P5)
-        """
+    def __init__(self, in_channels: list[int], target_level: int = 0):
+        """Args: in_channels = [c3, c4, c5], target_level = 0|1|2."""
         super().__init__()
         assert len(in_channels) == 3
         assert 0 <= target_level <= 2
@@ -77,10 +71,8 @@ class BLASFF(nn.Module):
         # Soft prior: uniform weights across the 2 non-target levels
         nn.init.constant_(self.weight_conv[-1].bias, 0.0)
 
-        # Learnable gate for cross-scale fusion strength (sigmoid → [0,1])
-        # init_gate=-3: sigmoid≈0.05 (conservative, for P3 fine details)
-        # init_gate=-1: sigmoid≈0.27 (moderate, for P4/P5)
-        self.fusion_gate = nn.Parameter(torch.tensor(init_gate))
+        # Learnable scalar gate for cross-scale fusion strength (init 0)
+        self.fusion_scale = nn.Parameter(torch.zeros(1))
 
     def forward(self, x: list[torch.Tensor]) -> torch.Tensor:
         """x = [P3, P4, P5] from FPN+PAN neck. Returns fused feature at target scale."""
@@ -111,6 +103,5 @@ class BLASFF(nn.Module):
         )
 
         # 5. Residual: target-level feature + gated cross-scale refinement
-        #    sigmoid(fusion_gate) → [0,1] controls cross-scale contribution
-        gate = torch.sigmoid(self.fusion_gate)
-        return aligned[self.target_level] + gate * cross_fused
+        #    fusion_scale=0 at init -> output = aligned_target (near-identity)
+        return aligned[self.target_level] + self.fusion_scale * cross_fused

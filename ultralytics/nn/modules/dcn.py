@@ -24,12 +24,11 @@ Complementarity:
     Three modules, three dimensions, one root cause: underwater contrast degradation.
 
 Architecture:
-    X -> OffsetFeat(3x3dw+1x1) -> offset              (standard DCN)
-    X -> ModFeat(3x3dw+1x1) -> mask                    (DCNv2 modulation)
-    X -> DeformConv(offset, mask) -> expand            (pure DCN, no gate)
-    X -> mean/std -> ClarityEst(2->8->1) -> s in [0,1] (local clarity)
-    scale = 0.5 + 0.5*s in [0.5, 1.0]
-    output = X + DCN(X) * scale
+    X -> mean/std -> ClarityEst(2->8->1) -> S in [0, 1]     (local clarity)
+    X -> OffsetFeat(3x3dw+1x1) -> offset_raw                   (standard DCN)
+    X -> ModFeat(3x3dw+1x1) -> mask                             (DCNv2 modulation)
+    offset = offset_raw * S                                    (contrast gating)
+    X -> DeformConv(offset, mask) -> expand -> residual
 
 Reference:
     - Dai et al. (2017 ICCV): DCNv1
@@ -94,11 +93,21 @@ class CAGDCN(nn.Module):
         """Args: x (B, C, H, W). Returns: geometry-enhanced features (B, C, H, W)."""
         x_red = self.reduce(x)
 
-        # 1. Standard DCN offset and modulation (UNCHANGED)
-        offset = self.offset_feat(x)            # (B, 18, H, W)
-        mask = self.mod_feat(x).sigmoid()        # (B,  9, H, W)
+        # 1. Standard DCN offset and modulation
+        offset_raw = self.offset_feat(x)       # (B, 18, H, W)
+        mask = self.mod_feat(x).sigmoid()       # (B,  9, H, W)
 
-        # 2. Deformable convolution (pure DCN, no interference)
+        # 2. Local contrast clarity gate
+        mean = x.mean(dim=1, keepdim=True)      # (B, 1, H, W)
+        std = x.std(dim=1, keepdim=True)        # (B, 1, H, W)
+        s = self.clarity(torch.cat([mean, std], dim=1))  # (B, 1, H, W)
+
+        # 3. Gate offsets by clarity
+        #    Clear water (s ~ 1) -> offsets active
+        #    Turbid water (s ~ 0) -> offsets suppressed -> near-standard conv
+        offset = offset_raw * s                 # broadcast 1 -> 18
+
+        # 4. Deformable convolution
         x_deform = torchvision.ops.deform_conv2d(
             input=x_red,
             offset=offset,
@@ -109,14 +118,4 @@ class CAGDCN(nn.Module):
         )
 
         x_deform = self.expand(x_deform)
-
-        # 3. Contrast-aware residual scale (AFTER DCN, mild modulation)
-        #    Clear region:  scale ~ 1.0  -> full DCN contribution
-        #    Turbid region: scale ~ 0.5  -> half DCN contribution (not zero!)
-        #    Init:          scale ~ 0.75 -> DCN retains 75% effectiveness
-        mean = x.mean(dim=1, keepdim=True)       # (B, 1, H, W)
-        std = x.std(dim=1, keepdim=True)         # (B, 1, H, W)
-        s = self.clarity(torch.cat([mean, std], dim=1))  # (B, 1, H, W)
-        scale = 0.5 + 0.5 * s                    # range [0.5, 1.0]
-
-        return x + x_deform * scale
+        return x + x_deform

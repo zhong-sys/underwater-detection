@@ -25,6 +25,14 @@ DUCNet_repo/
 # Logs and caches
 .cache/
 *.log
+*.cache
+
+# Local images and generated prediction artifacts
+*.jpg
+*.jpeg
+*.png
+*.bmp
+*.webp
 
 # IDE / editor
 .vscode/

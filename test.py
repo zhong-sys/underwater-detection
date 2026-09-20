@@ -19,8 +19,8 @@ from ultralytics import YOLO
 
 # ------------------ Configuration (edit paths here) ------------------
 # Edit these variables directly in the script instead of using CLI args
-MODEL_PATH = "D:/yolo-ce/runs/detect/runs/train/baseline_exp_25-7/weights/best.pt"
-DATA_PATH = "D:/yolo-ce/ruod.yaml"
+MODEL_PATH = "ultralytics/runs/detect/runs/train/baseline_exp_25-186/weights/best.pt"
+DATA_PATH = "D:/yolo-ce/duo.yaml"
 SPLIT = "test"  # one of 'train','val','test'
 IMG_SIZE = 640
 BATCH = 16

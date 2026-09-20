@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import copy
 import math
+from typing import Any
 
 import torch
 import torch.nn as nn
@@ -24,10 +25,21 @@ __all__ = (
     "OBB",
     "Classify",
     "Detect",
+    "SBRHDetect",
     "Pose",
     "RTDETRDecoder",
     "Segment",
     "SemanticSegment",
+    "ResidualTaskAwarePooling",
+    "ResidualTaskAwarePoolingV2",
+    "TaskDecompDetect",
+    "TaskDecompDetectRWPool",
+    "TaskDecompDetectRWPoolV2",
+    "LocalTaskDecomposition",
+    "TaskFeatureBlock",
+    "TaskDecompDetectV2",
+    "TaskDecompDetectV21",
+    "TaskDecompDetectP3Cls",
     "YOLOEDetect",
     "YOLOESegment",
     "v10Detect",
@@ -144,13 +156,23 @@ class Detect(nn.Module):
         self._end2end = value
 
     def forward_head(
-        self, x: list[torch.Tensor], box_head: torch.nn.Module = None, cls_head: torch.nn.Module = None
-    ) -> dict[str, torch.Tensor]:
+        self,
+        x: list[torch.Tensor],
+        box_head: torch.nn.Module = None,
+        cls_head: torch.nn.Module = None,
+        return_cls_features: bool = False,
+    ) -> dict[str, Any]:
         """Concatenates and returns predicted bounding boxes and class probabilities."""
         if box_head is None or cls_head is None:  # for fused inference
             return dict()
         bs = x[0].shape[0]  # batch size
         boxes = torch.cat([box_head[i](x[i]).view(bs, 4 * self.reg_max, -1) for i in range(self.nl)], dim=-1)
+        if return_cls_features:
+            cls_features = [cls_head[i][:-1](x[i]) for i in range(self.nl)]
+            scores = torch.cat(
+                [cls_head[i][-1](cls_features[i]).view(bs, self.nc, -1) for i in range(self.nl)], dim=-1
+            )
+            return dict(boxes=boxes, scores=scores, feats=x, cls_features=cls_features)
         scores = torch.cat([cls_head[i](x[i]).view(bs, self.nc, -1) for i in range(self.nl)], dim=-1)
         return dict(boxes=boxes, scores=scores, feats=x)
 
@@ -260,6 +282,929 @@ class Detect(nn.Module):
     def fuse(self) -> None:
         """Remove the one2many head for inference optimization."""
         self.cv2 = self.cv3 = None
+
+
+class SBRHDetect(Detect):
+    """Detect head with a zero-initialized P3 boundary-guided regression residual."""
+
+    def __init__(self, nc: int = 80, reg_max: int = 16, end2end: bool = False, ch: tuple = ()):
+        """Initialize SBRH with either the P3 regression feature or the backbone P2 feature as boundary source."""
+        if len(ch) not in (3, 4):
+            raise ValueError(f"SBRHDetect expects [P3, P4, P5] or [P3, P4, P5, P2], got {ch}.")
+
+        self.sbrh_boundary_source = "p2" if len(ch) == 4 else "p3"
+        detect_ch = tuple(ch[:3])
+        super().__init__(nc=nc, reg_max=reg_max, end2end=end2end, ch=detect_ch)
+
+        p3_reg_channels = max((16, detect_ch[0] // 4, self.reg_max * 4))
+        boundary_channels = ch[3] if self.sbrh_boundary_source == "p2" else p3_reg_channels
+        self.sbrh_p3_reg_channels = p3_reg_channels
+        self.sbrh_boundary_proj = Conv(boundary_channels, 32, 1)
+        self.sbrh_candidate_proj = nn.Conv2d(p3_reg_channels, 16, 1, bias=False)
+        self.sbrh_delta_head = nn.Sequential(
+            Conv(48, 32, 1),
+            nn.Conv2d(32, 4 * self.reg_max, 1, bias=True),
+        )
+        nn.init.zeros_(self.sbrh_delta_head[-1].weight)
+        nn.init.zeros_(self.sbrh_delta_head[-1].bias)
+
+    @staticmethod
+    def _edge_grids(
+        coarse_boxes: torch.Tensor, source_hw: tuple[int, int], output_hw: tuple[int, int]
+    ) -> list[torch.Tensor]:
+        """Create five-point left/top/right/bottom grids in align_corners=False coordinates."""
+        source_h, source_w = source_hw
+        output_h, output_w = output_hw
+        boxes = coarse_boxes.detach().float()
+        x1, y1, x2, y2 = boxes.unbind(-1)
+        x_scale = source_w / output_w
+        y_scale = source_h / output_h
+        x1, x2 = x1 * x_scale, x2 * x_scale
+        y1, y2 = y1 * y_scale, y2 * y_scale
+
+        alpha = torch.linspace(0.0, 1.0, 5, device=boxes.device, dtype=torch.float32).view(1, 1, 1, 5)
+        left_x = x1.unsqueeze(-1).expand(-1, -1, -1, 5)
+        left_y = y1.unsqueeze(-1) + alpha * (y2 - y1).unsqueeze(-1)
+        top_x = x1.unsqueeze(-1) + alpha * (x2 - x1).unsqueeze(-1)
+        top_y = y1.unsqueeze(-1).expand(-1, -1, -1, 5)
+        right_x = x2.unsqueeze(-1).expand(-1, -1, -1, 5)
+        right_y = left_y
+        bottom_x = top_x
+        bottom_y = y2.unsqueeze(-1).expand(-1, -1, -1, 5)
+
+        def normalize(x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+            grid = torch.stack((2.0 * x / source_w - 1.0, 2.0 * y / source_h - 1.0), dim=-1)
+            return grid.reshape(grid.shape[0], output_h * output_w, 5, 2)
+
+        return [
+            normalize(left_x, left_y),
+            normalize(top_x, top_y),
+            normalize(right_x, right_y),
+            normalize(bottom_x, bottom_y),
+        ]
+
+    def _boundary_features(self, boundary_map: torch.Tensor, coarse_boxes: torch.Tensor) -> torch.Tensor:
+        """Sample and max-pool the four signed boundary feature groups."""
+        output_hw = coarse_boxes.shape[1:3]
+        grids = self._edge_grids(coarse_boxes, boundary_map.shape[-2:], output_hw)
+        original_dtype = boundary_map.dtype
+        boundary_map_fp32 = boundary_map.float()
+        pooled = [
+            F.grid_sample(
+                feature_group,
+                grid.float(),
+                mode="bilinear",
+                padding_mode="border",
+                align_corners=False,
+            )
+            .amax(-1)
+            .to(original_dtype)
+            for feature_group, grid in zip(boundary_map_fp32.split(8, dim=1), grids)
+        ]
+        return torch.cat(pooled, dim=1).reshape(boundary_map.shape[0], 32, *output_hw)
+
+    def _decode_coarse_p3(self, p3_reg_feature: torch.Tensor, z0: torch.Tensor) -> torch.Tensor:
+        """Decode detached P3 coarse boxes in P3 feature-map coordinates using the Detect DFL rule."""
+        anchors, _ = make_anchors([p3_reg_feature], p3_reg_feature.new_ones(1), 0.5)
+        with torch.no_grad():
+            distances = self.dfl(z0.detach().flatten(2))
+            coarse = self.decode_bboxes(distances, anchors.transpose(0, 1), xywh=False)
+        batch_size, _, height, width = z0.shape
+        return coarse.transpose(1, 2).reshape(batch_size, height, width, 4)
+
+    def forward_head(
+        self, x: list[torch.Tensor], box_head: torch.nn.Module = None, cls_head: torch.nn.Module = None
+    ) -> dict[str, torch.Tensor]:
+        """Produce original predictions plus the P3 refined regression logits."""
+        if box_head is None or cls_head is None:  # preserve fused inference behavior
+            return dict()
+        expected = self.nl + (self.sbrh_boundary_source == "p2")
+        if len(x) != expected:
+            raise ValueError(f"SBRHDetect({self.sbrh_boundary_source}) expects {expected} inputs, got {len(x)}.")
+
+        det_feats = x[: self.nl]
+        batch_size = det_feats[0].shape[0]
+        p3_reg_feature = box_head[0][:-1](det_feats[0])
+        z0_p3 = box_head[0][-1](p3_reg_feature)
+        z0_levels = [z0_p3] + [box_head[i](det_feats[i]) for i in range(1, self.nl)]
+        scores = torch.cat([cls_head[i](det_feats[i]).view(batch_size, self.nc, -1) for i in range(self.nl)], dim=-1)
+
+        boundary_source = p3_reg_feature if self.sbrh_boundary_source == "p3" else x[self.nl]
+        boundary_map = self.sbrh_boundary_proj(boundary_source)
+        candidate_map = self.sbrh_candidate_proj(p3_reg_feature)
+        coarse_boxes = self._decode_coarse_p3(p3_reg_feature, z0_p3)
+        boundary_features = self._boundary_features(boundary_map, coarse_boxes)
+        delta = self.sbrh_delta_head(torch.cat((boundary_features, candidate_map), dim=1))
+        z1_p3 = z0_p3 + delta
+
+        boxes0 = torch.cat([level.view(batch_size, 4 * self.reg_max, -1) for level in z0_levels], dim=-1)
+        boxes1 = torch.cat(
+            [z1_p3.view(batch_size, 4 * self.reg_max, -1)]
+            + [level.view(batch_size, 4 * self.reg_max, -1) for level in z0_levels[1:]],
+            dim=-1,
+        )
+        return {"boxes": boxes1, "boxes0": boxes0, "scores": scores, "feats": det_feats}
+
+
+class ResidualTaskAwarePooling(nn.Module):
+    """Build a task descriptor by residual mixing of global-average and learned weighted spatial statistics."""
+
+    def __init__(self, channels: int, rho_logit_init: float = -4.0):
+        super().__init__()
+        self.channels = int(channels)
+        self.score_conv = nn.Conv2d(self.channels, 1, 1, bias=True)
+        self.rho_logit = nn.Parameter(torch.tensor(float(rho_logit_init)))
+
+        # Uniform spatial scores make z_att equal z_gap at initialization.
+        nn.init.zeros_(self.score_conv.weight)
+        nn.init.zeros_(self.score_conv.bias)
+
+    def forward(self, x: torch.Tensor, return_details: bool = False):
+        """Return a [B, C, 1, 1] descriptor; optionally expose tensors for diagnostics."""
+        if x.ndim != 4 or x.shape[1] != self.channels:
+            raise ValueError(
+                f"ResidualTaskAwarePooling expects [B, {self.channels}, H, W], got {tuple(x.shape)}."
+            )
+
+        features = x.flatten(2)
+        z_gap = features.mean(dim=-1)
+        scores = self.score_conv(x).flatten(2)
+        attention = scores.softmax(dim=-1)
+        z_att = (features * attention).sum(dim=-1)
+        rho = self._rho_logit_parameter().sigmoid().to(z_gap.dtype)
+        descriptor = z_gap + rho * (z_att - z_gap)
+        descriptor = descriptor.unsqueeze(-1).unsqueeze(-1)
+
+        if not return_details:
+            return descriptor
+        return descriptor, {
+            "attention": attention,
+            "z_gap": z_gap,
+            "z_att": z_att,
+            "rho": rho,
+        }
+
+    def _rho_logit_parameter(self) -> torch.Tensor:
+        """Return the learnable residual-mixing logit."""
+        return self.rho_logit
+
+
+class ResidualTaskAwarePoolingV2(ResidualTaskAwarePooling):
+    """RWPool with a stronger initial residual path and a no-decay scalar rho bias."""
+
+    def __init__(self, channels: int, rho_init: float = 0.1):
+        if not 0.0 < rho_init < 1.0:
+            raise ValueError(f"rho_init must be in (0, 1), got {rho_init}.")
+        rho_logit_init = math.log(rho_init / (1.0 - rho_init))
+        super().__init__(channels, rho_logit_init=rho_logit_init)
+
+        # Ultralytics places parameters containing "bias" in its no-weight-decay group. The value is a scalar
+        # logit bias controlling the GAP-to-attention residual mix, so this naming is also semantically accurate.
+        rho_logit_bias = self._parameters.pop("rho_logit")
+        self.register_parameter("rho_logit_bias", rho_logit_bias)
+
+    def _rho_logit_parameter(self) -> torch.Tensor:
+        """Return the no-decay v2 residual-mixing logit bias."""
+        return self.rho_logit_bias
+
+
+class _TaskDescriptorGate(nn.Module):
+    """Generate an identity-initialized bounded channel weight from a task descriptor."""
+
+    def __init__(
+        self, channels: int, reduction: int = 8, strength: float = 0.25, expand_init_std: float = 0.0
+    ):
+        super().__init__()
+        hidden = max(channels // reduction, 16)
+        self.channels = int(channels)
+        self.reduce = nn.Conv2d(channels, hidden, 1, bias=True)
+        self.act = nn.SiLU(inplace=True)
+        self.expand = nn.Conv2d(hidden, channels, 1, bias=True)
+        self.strength = float(strength)
+
+        if expand_init_std < 0.0:
+            raise ValueError(f"expand_init_std must be non-negative, got {expand_init_std}.")
+        if expand_init_std == 0.0:
+            nn.init.zeros_(self.expand.weight)
+        else:
+            # A tiny nonzero projection keeps the task weight near identity while opening the descriptor gradient.
+            nn.init.normal_(self.expand.weight, mean=0.0, std=expand_init_std)
+        nn.init.zeros_(self.expand.bias)
+
+    def forward(self, descriptor: torch.Tensor) -> torch.Tensor:
+        if descriptor.ndim == 2:
+            descriptor = descriptor.unsqueeze(-1).unsqueeze(-1)
+        if descriptor.ndim != 4 or descriptor.shape[1] != self.channels or descriptor.shape[-2:] != (1, 1):
+            raise ValueError(
+                f"Task descriptor must have shape [B, {self.channels}, 1, 1], got {tuple(descriptor.shape)}."
+            )
+        gate = torch.sigmoid(self.expand(self.act(self.reduce(descriptor))))
+        return 1.0 + self.strength * (2.0 * gate - 1.0)
+
+
+class _TaskChannelGate(nn.Module):
+    """Original H1 task gate using a global-average descriptor."""
+
+    def __init__(self, channels: int, reduction: int = 8, strength: float = 0.25):
+        super().__init__()
+        hidden = max(channels // reduction, 16)
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.reduce = nn.Conv2d(channels, hidden, 1, bias=True)
+        self.act = nn.SiLU(inplace=True)
+        self.expand = nn.Conv2d(hidden, channels, 1, bias=True)
+        self.strength = float(strength)
+
+        # sigmoid(0) = 0.5, so the bounded residual weight starts exactly at 1.
+        nn.init.zeros_(self.expand.weight)
+        nn.init.zeros_(self.expand.bias)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        gate = torch.sigmoid(self.expand(self.act(self.reduce(self.pool(x)))))
+        return 1.0 + self.strength * (2.0 * gate - 1.0)
+
+
+class TaskDecompDetect(Detect):
+    """Scale-preserved Detect head with independent classification and regression channel calibration."""
+
+    def __init__(
+        self,
+        nc: int = 80,
+        reg_max: int = 16,
+        end2end: bool = False,
+        ch: tuple = (),
+        reduction: int = 8,
+        strength: float = 0.25,
+    ):
+        if len(ch) != 3:
+            raise ValueError(f"TaskDecompDetect expects three inputs [P3, P4, P5], got {ch}.")
+        if reduction != 8:
+            raise ValueError(f"Experiment H1 fixes task-gate reduction=8, got {reduction}.")
+        if strength != 0.25:
+            raise ValueError(f"Experiment H1 fixes bounded modulation strength=0.25, got {strength}.")
+
+        super().__init__(nc=nc, reg_max=reg_max, end2end=end2end, ch=ch)
+        self.cls_gates = nn.ModuleList(_TaskChannelGate(c, reduction, strength) for c in ch)
+        self.reg_gates = nn.ModuleList(_TaskChannelGate(c, reduction, strength) for c in ch)
+        self.task_gate_reduction = reduction
+        self.task_gate_strength = strength
+        self.record_task_stats = False
+        self.last_task_stats = None
+
+    def decompose_features(
+        self, x: list[torch.Tensor]
+    ) -> tuple[list[torch.Tensor], list[torch.Tensor], list[torch.Tensor], list[torch.Tensor]]:
+        """Return task-specific features and their per-scale channel weights without cross-scale interaction."""
+        if len(x) != self.nl:
+            raise ValueError(f"TaskDecompDetect expects {self.nl} feature maps, got {len(x)}.")
+
+        cls_weights = [gate(feature) for gate, feature in zip(self.cls_gates, x)]
+        reg_weights = [gate(feature) for gate, feature in zip(self.reg_gates, x)]
+        cls_features = [feature * weight for feature, weight in zip(x, cls_weights)]
+        reg_features = [feature * weight for feature, weight in zip(x, reg_weights)]
+        return cls_features, reg_features, cls_weights, reg_weights
+
+    @torch.no_grad()
+    def _record_task_weight_stats(
+        self, cls_weights: list[torch.Tensor], reg_weights: list[torch.Tensor]
+    ) -> None:
+        """Cache detached tensor statistics when explicitly enabled by a training callback."""
+        self.last_task_stats = tuple(
+            {
+                "cls_mean": cls_weight.mean(),
+                "cls_std": cls_weight.std(unbiased=False),
+                "reg_mean": reg_weight.mean(),
+                "reg_std": reg_weight.std(unbiased=False),
+                "mean_abs_difference": (cls_weight - reg_weight).abs().mean(),
+            }
+            for cls_weight, reg_weight in zip(cls_weights, reg_weights)
+        )
+
+    def forward_head(
+        self, x: list[torch.Tensor], box_head: torch.nn.Module = None, cls_head: torch.nn.Module = None
+    ) -> dict[str, torch.Tensor]:
+        """Apply task decomposition before the unchanged YOLO11 regression and classification branches."""
+        if box_head is None or cls_head is None:  # preserve fused end-to-end inference behavior
+            return dict()
+
+        cls_features, reg_features, cls_weights, reg_weights = self.decompose_features(x)
+        if self.record_task_stats:
+            self._record_task_weight_stats(cls_weights, reg_weights)
+        bs = x[0].shape[0]
+        boxes = torch.cat(
+            [box_head[i](reg_features[i]).view(bs, 4 * self.reg_max, -1) for i in range(self.nl)], dim=-1
+        )
+        scores = torch.cat([cls_head[i](cls_features[i]).view(bs, self.nc, -1) for i in range(self.nl)], dim=-1)
+        return dict(boxes=boxes, scores=scores, feats=x)
+
+
+class TaskDecompDetectRWPool(TaskDecompDetect):
+    """H1 task decomposition using independent residual weighted descriptor pooling for every task and scale."""
+
+    def __init__(
+        self,
+        nc: int = 80,
+        reg_max: int = 16,
+        end2end: bool = False,
+        ch: tuple = (),
+        reduction: int = 8,
+        strength: float = 0.25,
+    ):
+        super().__init__(
+            nc=nc,
+            reg_max=reg_max,
+            end2end=end2end,
+            ch=ch,
+            reduction=reduction,
+            strength=strength,
+        )
+        # Replace only the original GAP descriptor gates; cv2/cv3 and all Detect behavior stay inherited unchanged.
+        self.cls_gates = nn.ModuleList(_TaskDescriptorGate(c, reduction, strength) for c in ch)
+        self.reg_gates = nn.ModuleList(_TaskDescriptorGate(c, reduction, strength) for c in ch)
+        self.cls_pools = nn.ModuleList(ResidualTaskAwarePooling(c) for c in ch)
+        self.reg_pools = nn.ModuleList(ResidualTaskAwarePooling(c) for c in ch)
+        self.last_pool_stats = None
+
+    @staticmethod
+    @torch.no_grad()
+    def _summarize_pool(details: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+        """Summarize pooling behavior without adding a training gradient path."""
+        attention = details["attention"].detach().float()
+        positions = attention.shape[-1]
+        entropy = -(attention * attention.clamp_min(1e-12).log()).sum(dim=-1)
+        normalizer = math.log(positions) if positions > 1 else 1.0
+        return {
+            "rho": details["rho"].detach().float(),
+            "normalized_entropy": (entropy / normalizer).mean(),
+            "mean_max_attention": attention.max(dim=-1).values.mean(),
+            "attention_sum_max_error": (attention.sum(dim=-1) - 1.0).abs().max(),
+            "z_att_gap_max_abs": (details["z_att"].detach() - details["z_gap"].detach()).abs().max().float(),
+        }
+
+    def _pool_features(
+        self, pools: nn.ModuleList, x: list[torch.Tensor]
+    ) -> tuple[list[torch.Tensor], list[dict[str, torch.Tensor]] | None]:
+        """Pool one task's scale-preserved features and optionally collect diagnostic tensors."""
+        if not self.record_task_stats:
+            return [pool(feature) for pool, feature in zip(pools, x)], None
+        outputs = [pool(feature, return_details=True) for pool, feature in zip(pools, x)]
+        descriptors, details = zip(*outputs)
+        return list(descriptors), list(details)
+
+    def decompose_features(
+        self, x: list[torch.Tensor]
+    ) -> tuple[list[torch.Tensor], list[torch.Tensor], list[torch.Tensor], list[torch.Tensor]]:
+        """Build task-specific descriptors without directly applying a spatial mask to feature maps."""
+        if len(x) != self.nl:
+            raise ValueError(f"TaskDecompDetectRWPool expects {self.nl} feature maps, got {len(x)}.")
+
+        cls_descriptors, cls_details = self._pool_features(self.cls_pools, x)
+        reg_descriptors, reg_details = self._pool_features(self.reg_pools, x)
+        cls_weights = [gate(descriptor) for gate, descriptor in zip(self.cls_gates, cls_descriptors)]
+        reg_weights = [gate(descriptor) for gate, descriptor in zip(self.reg_gates, reg_descriptors)]
+        cls_features = [feature * weight for feature, weight in zip(x, cls_weights)]
+        reg_features = [feature * weight for feature, weight in zip(x, reg_weights)]
+
+        if self.record_task_stats:
+            self.last_pool_stats = tuple(
+                {
+                    "cls": self._summarize_pool(cls_detail),
+                    "reg": self._summarize_pool(reg_detail),
+                }
+                for cls_detail, reg_detail in zip(cls_details, reg_details)
+            )
+        return cls_features, reg_features, cls_weights, reg_weights
+
+
+class TaskDecompDetectRWPoolV2(TaskDecompDetectRWPool):
+    """RWPool-v2 with immediately trainable descriptors and an initial no-decay residual strength of 0.1."""
+
+    def __init__(
+        self,
+        nc: int = 80,
+        reg_max: int = 16,
+        end2end: bool = False,
+        ch: tuple = (),
+        reduction: int = 8,
+        strength: float = 0.25,
+    ):
+        super().__init__(
+            nc=nc,
+            reg_max=reg_max,
+            end2end=end2end,
+            ch=ch,
+            reduction=reduction,
+            strength=strength,
+        )
+        self.cls_gates = nn.ModuleList(
+            _TaskDescriptorGate(c, reduction, strength, expand_init_std=0.01) for c in ch
+        )
+        self.reg_gates = nn.ModuleList(
+            _TaskDescriptorGate(c, reduction, strength, expand_init_std=0.01) for c in ch
+        )
+        self.cls_pools = nn.ModuleList(ResidualTaskAwarePoolingV2(c, rho_init=0.1) for c in ch)
+        self.reg_pools = nn.ModuleList(ResidualTaskAwarePoolingV2(c, rho_init=0.1) for c in ch)
+        self.task_gate_expand_init_std = 0.01
+        self.pool_rho_init = 0.1
+
+
+class LocalTaskDecomposition(nn.Module):
+    """Construct a task feature by dynamically mixing two local feature bases."""
+
+    def __init__(self, channels: int, la_down_rate: int = 16):
+        super().__init__()
+        self.channels = int(channels)
+        self.la_down_rate = int(la_down_rate)
+        if self.channels <= 0:
+            raise ValueError(f"channels must be positive, got {channels}.")
+        if self.la_down_rate != 16:
+            raise ValueError(f"Experiment H2 fixes la_down_rate=16, got {la_down_rate}.")
+
+        hidden = max(2 * self.channels // self.la_down_rate, 1)
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.weight_generator = nn.Sequential(
+            nn.Conv2d(2 * self.channels, hidden, 1),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(hidden, 2, 1),
+        )
+        self.proj1 = nn.Conv2d(self.channels, self.channels, 1, bias=False)
+        self.proj2 = nn.Conv2d(self.channels, self.channels, 1, bias=False)
+        self.bn = nn.BatchNorm2d(self.channels)
+        self.act = nn.SiLU(inplace=True)
+
+    def forward(
+        self,
+        feat_stack: torch.Tensor | tuple[torch.Tensor, torch.Tensor] | list[torch.Tensor],
+        return_weights: bool = False,
+    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        """Mix two bases from ``[B, 2C, H, W]`` and optionally return the task weights."""
+        if isinstance(feat_stack, (tuple, list)):
+            if len(feat_stack) != 2:
+                raise ValueError(f"LocalTaskDecomposition expects two local bases, got {len(feat_stack)}.")
+            basis1, basis2 = feat_stack
+            if basis1.ndim != 4 or basis2.ndim != 4:
+                raise ValueError("LocalTaskDecomposition local bases must be 4D tensors.")
+            if basis1.shape[1] != self.channels or basis2.shape[1] != self.channels:
+                raise ValueError(
+                    f"LocalTaskDecomposition expects bases with {self.channels} channels, "
+                    f"got {basis1.shape[1]} and {basis2.shape[1]}."
+                )
+            feat_stack = torch.cat((basis1, basis2), dim=1)
+        elif not isinstance(feat_stack, torch.Tensor) or feat_stack.ndim != 4:
+            raise ValueError("LocalTaskDecomposition expects a [B, 2C, H, W] tensor or two local bases.")
+        elif feat_stack.shape[1] != 2 * self.channels:
+            raise ValueError(
+                f"LocalTaskDecomposition expects [B, {2 * self.channels}, H, W], got {tuple(feat_stack.shape)}."
+            )
+        else:
+            basis1, basis2 = feat_stack.chunk(2, dim=1)
+
+        if feat_stack.shape[1] != 2 * self.channels:
+            raise ValueError(
+                f"LocalTaskDecomposition expects [B, {2 * self.channels}, H, W], got {tuple(feat_stack.shape)}."
+            )
+        task_weight = torch.sigmoid(self.weight_generator(self.pool(feat_stack)))
+        task_feature = self.bn(
+            task_weight[:, 0:1] * self.proj1(basis1) + task_weight[:, 1:2] * self.proj2(basis2)
+        )
+        task_feature = self.act(task_feature)
+        return (task_feature, task_weight) if return_weights else task_feature
+
+
+class TaskFeatureBlock(nn.Module):
+    """Build scale-local bases and independent classification/regression task features."""
+
+    def __init__(self, channels: int):
+        super().__init__()
+        self.channels = int(channels)
+        if self.channels <= 0:
+            raise ValueError(f"channels must be positive, got {channels}.")
+
+        self.local_conv1 = Conv(self.channels, self.channels, 3, 1)
+        self.local_conv2 = Conv(self.channels, self.channels, 3, 1)
+        self.td_cls = LocalTaskDecomposition(self.channels)
+        self.td_reg = LocalTaskDecomposition(self.channels)
+
+        spatial_hidden = max(self.channels // 2, 16)
+        self.cls_spatial = nn.Sequential(
+            nn.Conv2d(2 * self.channels, spatial_hidden, 1),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(spatial_hidden, 1, 3, padding=1),
+        )
+        nn.init.normal_(self.cls_spatial[-1].weight, mean=0.0, std=0.001)
+        nn.init.zeros_(self.cls_spatial[-1].bias)
+
+    def forward(
+        self, x: torch.Tensor, return_stats: bool = False
+    ) -> tuple[torch.Tensor, torch.Tensor] | tuple[torch.Tensor, torch.Tensor, dict[str, torch.Tensor]]:
+        """Return classification and regression features for one scale."""
+        basis1 = self.local_conv1(x)
+        basis2 = self.local_conv2(basis1)
+        feat_stack = torch.cat((basis1, basis2), dim=1)
+
+        cls_feature, cls_omega = self.td_cls(feat_stack, return_weights=True)
+        reg_feature, reg_omega = self.td_reg(feat_stack, return_weights=True)
+        spatial_logit = self.cls_spatial(feat_stack)
+        spatial_weight = 0.5 + torch.sigmoid(spatial_logit)
+        cls_feature = cls_feature * spatial_weight
+
+        if not return_stats:
+            return cls_feature, reg_feature
+        return cls_feature, reg_feature, {
+            "cls_omega": cls_omega,
+            "reg_omega": reg_omega,
+            "spatial_weight": spatial_weight,
+        }
+
+
+class TaskDecompDetectV2(Detect):
+    """H2 Detect head with scale-local bases, task decomposition, and CLS-only spatial calibration."""
+
+    def __init__(self, nc: int = 80, reg_max: int = 16, end2end: bool = False, ch: tuple = ()):
+        if len(ch) != 3:
+            raise ValueError(f"TaskDecompDetectV2 expects three inputs [P3, P4, P5], got {ch}.")
+        super().__init__(nc=nc, reg_max=reg_max, end2end=end2end, ch=ch)
+        self.task_blocks = nn.ModuleList(TaskFeatureBlock(c) for c in ch)
+        self.la_down_rate = 16
+        self.record_task_stats = False
+        self.last_task_stats = None
+
+    @staticmethod
+    def _summary(value: torch.Tensor) -> dict[str, torch.Tensor]:
+        """Return detached scalar diagnostics for one task statistic tensor."""
+        value = value.detach()
+        return {
+            "mean": value.mean(),
+            "std": value.std(unbiased=False),
+            "min": value.min(),
+            "max": value.max(),
+        }
+
+    @torch.no_grad()
+    def _record_task_stats(self, details: list[dict[str, torch.Tensor]]) -> None:
+        """Cache per-scale omega and classification spatial-weight diagnostics when enabled."""
+        self.last_task_stats = tuple(
+            {
+                "cls_omega1": self._summary(detail["cls_omega"][:, 0:1]),
+                "cls_omega2": self._summary(detail["cls_omega"][:, 1:2]),
+                "reg_omega1": self._summary(detail["reg_omega"][:, 0:1]),
+                "reg_omega2": self._summary(detail["reg_omega"][:, 1:2]),
+                "mean_abs_difference": (detail["cls_omega"] - detail["reg_omega"]).abs().mean().detach(),
+                "spatial_weight": self._summary(detail["spatial_weight"]),
+            }
+            for detail in details
+        )
+
+    def decompose_features(
+        self, x: list[torch.Tensor]
+    ) -> tuple[list[torch.Tensor], list[torch.Tensor], list[dict[str, torch.Tensor]] | None]:
+        """Generate independent task features for P3/P4/P5 without cross-scale interaction."""
+        if len(x) != self.nl:
+            raise ValueError(f"TaskDecompDetectV2 expects {self.nl} feature maps, got {len(x)}.")
+        outputs = [block(feature, return_stats=self.record_task_stats) for block, feature in zip(self.task_blocks, x)]
+        if self.record_task_stats:
+            cls_features, reg_features, details = zip(*outputs)
+            return list(cls_features), list(reg_features), list(details)
+        cls_features, reg_features = zip(*outputs)
+        return list(cls_features), list(reg_features), None
+
+    def forward_head(
+        self, x: list[torch.Tensor], box_head: torch.nn.Module = None, cls_head: torch.nn.Module = None
+    ) -> dict[str, torch.Tensor]:
+        """Apply H2 task decomposition before the unchanged YOLO regression/classification branches."""
+        if box_head is None or cls_head is None:  # preserve fused inference behavior
+            return dict()
+
+        cls_features, reg_features, details = self.decompose_features(x)
+        if details is not None:
+            self._record_task_stats(details)
+        bs = x[0].shape[0]
+        boxes = torch.cat(
+            [box_head[i](reg_features[i]).view(bs, 4 * self.reg_max, -1) for i in range(self.nl)], dim=-1
+        )
+        scores = torch.cat([cls_head[i](cls_features[i]).view(bs, self.nc, -1) for i in range(self.nl)], dim=-1)
+        return dict(boxes=boxes, scores=scores, feats=x)
+
+
+class _NormalizedBoundedTaskDecomposition(nn.Module):
+    """Mix two local bases with positive sample-dependent weights normalized to sum to two."""
+
+    def __init__(self, channels: int, la_down_rate: int = 16):
+        super().__init__()
+        if la_down_rate != 16:
+            raise ValueError(f"Experiment H2.1 fixes la_down_rate=16, got {la_down_rate}.")
+        hidden = max(2 * channels // la_down_rate, 1)
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.weight_generator = nn.Sequential(
+            nn.Conv2d(2 * channels, hidden, 1),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(hidden, 2, 1),
+        )
+        self.proj1 = nn.Conv2d(channels, channels, 1, bias=False)
+        self.proj2 = nn.Conv2d(channels, channels, 1, bias=False)
+        self.bn = nn.BatchNorm2d(channels)
+        self.act = nn.SiLU(inplace=True)
+
+        # Equal unit weights at initialization prevent both bases from collapsing while keeping their total scale fixed.
+        nn.init.zeros_(self.weight_generator[-1].weight)
+        nn.init.zeros_(self.weight_generator[-1].bias)
+
+    def forward(
+        self, basis1: torch.Tensor, basis2: torch.Tensor, return_weights: bool = False
+    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        """Return the mixed task feature and optionally the normalized bounded basis weights."""
+        stacked = torch.cat((basis1, basis2), dim=1)
+        logits = self.weight_generator(self.pool(stacked))
+        bounded = 1.0 + 0.5 * torch.tanh(logits)
+        omega = 2.0 * bounded / (bounded.sum(dim=1, keepdim=True) + 1e-6)
+        feature = omega[:, 0:1] * self.proj1(basis1) + omega[:, 1:2] * self.proj2(basis2)
+        feature = self.act(self.bn(feature))
+        return (feature, omega) if return_weights else feature
+
+
+class _TaskFeatureBlockV21(nn.Module):
+    """H2.1 task block with a shared first basis and task-specific depthwise second bases."""
+
+    def __init__(self, channels: int):
+        super().__init__()
+        self.shared_b1 = Conv(channels, channels, 3, 1)
+        self.b2_cls = DWConv(channels, channels, 3, 1)
+        self.b2_reg = DWConv(channels, channels, 3, 1)
+        self.td_cls = _NormalizedBoundedTaskDecomposition(channels)
+        self.td_reg = _NormalizedBoundedTaskDecomposition(channels)
+
+        spatial_hidden = max(channels // 2, 16)
+        self.cls_spatial = nn.Sequential(
+            nn.Conv2d(2 * channels, spatial_hidden, 1),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(spatial_hidden, 1, 3, padding=1),
+        )
+        nn.init.normal_(self.cls_spatial[-1].weight, mean=0.0, std=0.001)
+        nn.init.zeros_(self.cls_spatial[-1].bias)
+
+    def forward(
+        self, feature: torch.Tensor, return_stats: bool = False
+    ) -> tuple[torch.Tensor, torch.Tensor] | tuple[torch.Tensor, torch.Tensor, dict[str, torch.Tensor]]:
+        """Return independent classification/regression features for one scale."""
+        basis1 = self.shared_b1(feature)
+        basis2_cls = self.b2_cls(basis1)
+        basis2_reg = self.b2_reg(basis1)
+        cls_feature, cls_omega = self.td_cls(basis1, basis2_cls, return_weights=True)
+        reg_feature, reg_omega = self.td_reg(basis1, basis2_reg, return_weights=True)
+
+        cls_stacked = torch.cat((basis1, basis2_cls), dim=1)
+        spatial_weight = 0.5 + torch.sigmoid(self.cls_spatial(cls_stacked))
+        cls_feature = cls_feature * spatial_weight
+
+        if not return_stats:
+            return cls_feature, reg_feature
+        return cls_feature, reg_feature, {
+            "cls_omega": cls_omega,
+            "reg_omega": reg_omega,
+            "spatial_weight": spatial_weight,
+        }
+
+
+class TaskDecompDetectV21(Detect):
+    """H2.1 Detect head applying normalized partial-sharing task decomposition only to P3/P4."""
+
+    def __init__(self, nc: int = 80, reg_max: int = 16, end2end: bool = False, ch: tuple = ()):
+        if len(ch) != 3:
+            raise ValueError(f"TaskDecompDetectV21 expects three inputs [P3, P4, P5], got {ch}.")
+        super().__init__(nc=nc, reg_max=reg_max, end2end=end2end, ch=ch)
+        # P5 intentionally has no H2.1 module and follows the original Detect path exactly.
+        self.task_blocks = nn.ModuleList(_TaskFeatureBlockV21(c) for c in ch[:2])
+        self.la_down_rate = 16
+        self.record_task_stats = False
+        self.last_task_stats = None
+
+    @staticmethod
+    def _summary(value: torch.Tensor) -> dict[str, torch.Tensor]:
+        """Return detached scalar statistics."""
+        value = value.detach()
+        return {
+            "mean": value.mean(),
+            "std": value.std(unbiased=False),
+            "min": value.min(),
+            "max": value.max(),
+        }
+
+    @torch.no_grad()
+    def _record_task_stats(self, details: list[dict[str, torch.Tensor]]) -> None:
+        """Cache H2.1 omega and classification spatial diagnostics for P3/P4."""
+        self.last_task_stats = tuple(
+            {
+                "cls_omega1": self._summary(detail["cls_omega"][:, 0:1]),
+                "cls_omega2": self._summary(detail["cls_omega"][:, 1:2]),
+                "reg_omega1": self._summary(detail["reg_omega"][:, 0:1]),
+                "reg_omega2": self._summary(detail["reg_omega"][:, 1:2]),
+                "cls_omega_sum_error": (detail["cls_omega"].sum(dim=1) - 2.0).abs().max().detach(),
+                "reg_omega_sum_error": (detail["reg_omega"].sum(dim=1) - 2.0).abs().max().detach(),
+                "cls_mean_abs_basis_difference": (
+                    detail["cls_omega"][:, 0:1] - detail["cls_omega"][:, 1:2]
+                ).abs().mean().detach(),
+                "reg_mean_abs_basis_difference": (
+                    detail["reg_omega"][:, 0:1] - detail["reg_omega"][:, 1:2]
+                ).abs().mean().detach(),
+                "mean_abs_cls_reg_omega_difference": (
+                    detail["cls_omega"] - detail["reg_omega"]
+                ).abs().mean().detach(),
+                "spatial_weight": self._summary(detail["spatial_weight"]),
+            }
+            for detail in details
+        )
+
+    def decompose_features(
+        self, x: list[torch.Tensor]
+    ) -> tuple[list[torch.Tensor], list[torch.Tensor], list[dict[str, torch.Tensor]] | None]:
+        """Apply H2.1 to P3/P4 and pass P5 through unchanged."""
+        if len(x) != self.nl:
+            raise ValueError(f"TaskDecompDetectV21 expects {self.nl} feature maps, got {len(x)}.")
+        outputs = [
+            block(feature, return_stats=self.record_task_stats) for block, feature in zip(self.task_blocks, x[:2])
+        ]
+        if self.record_task_stats:
+            cls_features, reg_features, details = zip(*outputs)
+            return [*cls_features, x[2]], [*reg_features, x[2]], list(details)
+        cls_features, reg_features = zip(*outputs)
+        return [*cls_features, x[2]], [*reg_features, x[2]], None
+
+    def forward_head(
+        self, x: list[torch.Tensor], box_head: torch.nn.Module = None, cls_head: torch.nn.Module = None
+    ) -> dict[str, torch.Tensor]:
+        """Run H2.1 P3/P4 features and the untouched P5 feature through the original prediction branches."""
+        if box_head is None or cls_head is None:
+            return dict()
+        cls_features, reg_features, details = self.decompose_features(x)
+        if details is not None:
+            self._record_task_stats(details)
+        bs = x[0].shape[0]
+        boxes = torch.cat(
+            [box_head[i](reg_features[i]).view(bs, 4 * self.reg_max, -1) for i in range(self.nl)], dim=-1
+        )
+        scores = torch.cat([cls_head[i](cls_features[i]).view(bs, self.nc, -1) for i in range(self.nl)], dim=-1)
+        return dict(boxes=boxes, scores=scores, feats=x)
+
+
+class _TaskFeatureBlockP3Cls(nn.Module):
+    """P3-only classification task decomposition used by H3."""
+
+    def __init__(self, channels: int):
+        super().__init__()
+        self.shared_b1 = Conv(channels, channels, 3, 1)
+        self.b2_cls = DWConv(channels, channels, 3, 1)
+        self.td_cls = _NormalizedBoundedTaskDecomposition(channels)
+
+        spatial_hidden = max(channels // 2, 16)
+        self.cls_spatial = nn.Sequential(
+            nn.Conv2d(2 * channels, spatial_hidden, 1),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(spatial_hidden, 1, 3, padding=1),
+        )
+        nn.init.zeros_(self.cls_spatial[-1].weight)
+        nn.init.zeros_(self.cls_spatial[-1].bias)
+
+    def forward(
+        self, feature: torch.Tensor, return_stats: bool = False
+    ) -> torch.Tensor | tuple[torch.Tensor, dict[str, torch.Tensor]]:
+        """Build only the classification feature for one P3 input."""
+        basis1 = self.shared_b1(feature)
+        basis2_cls = self.b2_cls(basis1)
+        cls_feature, cls_omega = self.td_cls(basis1, basis2_cls, return_weights=True)
+
+        cls_stacked = torch.cat((basis1, basis2_cls), dim=1)
+        spatial_logits = self.cls_spatial(cls_stacked)
+        spatial_weight = 1.0 + 0.25 * torch.tanh(spatial_logits)
+        spatial_weight = spatial_weight / (
+            spatial_weight.mean(dim=(2, 3), keepdim=True) + 1e-6
+        )
+        cls_feature = cls_feature * spatial_weight
+
+        if not return_stats:
+            return cls_feature
+        return cls_feature, {
+            "cls_omega": cls_omega,
+            "spatial_weight": spatial_weight,
+        }
+
+
+class TaskDecompDetectP3Cls(Detect):
+    """H3 Detect head: P3 classification-only task decomposition."""
+
+    def __init__(self, nc: int = 80, reg_max: int = 16, end2end: bool = False, ch: tuple = ()):
+        if len(ch) != 3:
+            raise ValueError(f"TaskDecompDetectP3Cls expects three inputs [P3, P4, P5], got {ch}.")
+        super().__init__(nc=nc, reg_max=reg_max, end2end=end2end, ch=ch)
+        # Only P3 classification is changed. P3 regression and all P4/P5 paths stay original.
+        self.p3_cls_block = _TaskFeatureBlockP3Cls(ch[0])
+        self.record_task_stats = False
+        self.last_task_stats = None
+        self._last_spatial_weight = None
+
+    @staticmethod
+    def _summary(value: torch.Tensor) -> dict[str, torch.Tensor]:
+        value = value.detach()
+        return {
+            "mean": value.mean(),
+            "std": value.std(unbiased=False),
+            "min": value.min(),
+            "max": value.max(),
+        }
+
+    @torch.no_grad()
+    def _record_task_stats(self, detail: dict[str, torch.Tensor]) -> None:
+        """Cache P3 classification omega and spatial calibration diagnostics."""
+        omega = detail["cls_omega"]
+        self._last_spatial_weight = detail["spatial_weight"].detach()
+        self.last_task_stats = {
+            "cls_omega1": self._summary(omega[:, 0:1]),
+            "cls_omega2": self._summary(omega[:, 1:2]),
+            "cls_omega_sum_error": (omega.sum(dim=1) - 2.0).abs().max().detach(),
+            "cls_mean_abs_basis_difference": (omega[:, 0:1] - omega[:, 1:2]).abs().mean().detach(),
+            "spatial_weight": self._summary(detail["spatial_weight"]),
+        }
+
+    @torch.no_grad()
+    def update_region_stats(self, batch: dict[str, torch.Tensor]) -> None:
+        """Add optional GT/background P3 spatial-weight statistics to ``last_task_stats``.
+
+        ``batch`` uses normalized ``xywh`` boxes, as in the detection loss. This method is diagnostic-only and
+        does not participate in the loss or gradient computation. DUO class ids are 0=holothurian and 2=scallop.
+        It is called by ``DetectionModel.loss`` only when ``record_task_stats`` is enabled.
+        """
+        if self._last_spatial_weight is None or self.last_task_stats is None:
+            return
+        if "batch_idx" not in batch or "bboxes" not in batch or "cls" not in batch:
+            return
+
+        weight = self._last_spatial_weight[:, 0].float()
+        batch_size, feat_h, feat_w = weight.shape
+        device = weight.device
+        batch_idx = batch["batch_idx"].to(device=device).long().view(-1)
+        bboxes = batch["bboxes"].to(device=device, dtype=torch.float32).view(-1, 4)
+        classes = batch["cls"].to(device=device).long().view(-1)
+
+        inside = torch.zeros((batch_size, feat_h, feat_w), dtype=torch.bool, device=device)
+        scallop = torch.zeros_like(inside)
+        holothurian = torch.zeros_like(inside)
+        for target_idx in range(bboxes.shape[0]):
+            image_idx = int(batch_idx[target_idx].item())
+            if image_idx < 0 or image_idx >= batch_size:
+                continue
+            x, y, w, h = bboxes[target_idx]
+            x1 = int(torch.floor((x - w / 2) * feat_w).clamp(0, feat_w - 1).item())
+            y1 = int(torch.floor((y - h / 2) * feat_h).clamp(0, feat_h - 1).item())
+            x2 = int(torch.ceil((x + w / 2) * feat_w).clamp(1, feat_w).item())
+            y2 = int(torch.ceil((y + h / 2) * feat_h).clamp(1, feat_h).item())
+            if x2 <= x1 or y2 <= y1:
+                continue
+            inside[image_idx, y1:y2, x1:x2] = True
+            if classes[target_idx] == 2:
+                scallop[image_idx, y1:y2, x1:x2] = True
+            elif classes[target_idx] == 0:
+                holothurian[image_idx, y1:y2, x1:x2] = True
+
+        def _masked_mean(values: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+            selected = values[mask]
+            return selected.mean() if selected.numel() else values.new_tensor(float("nan"))
+
+        self.last_task_stats.update(
+            {
+                "gt_region_mean_weight": _masked_mean(weight, inside),
+                "bg_region_mean_weight": _masked_mean(weight, ~inside),
+                "scallop_gt_region_mean_weight": _masked_mean(weight, scallop),
+                "holothurian_gt_region_mean_weight": _masked_mean(weight, holothurian),
+            }
+        )
+
+    def forward_head(
+        self, x: list[torch.Tensor], box_head: torch.nn.Module = None, cls_head: torch.nn.Module = None
+    ) -> dict[str, torch.Tensor]:
+        """Apply H3 only to P3 classification before the unchanged prediction branches."""
+        if box_head is None or cls_head is None:  # preserve fused inference behavior
+            return dict()
+        if len(x) != self.nl:
+            raise ValueError(f"TaskDecompDetectP3Cls expects {self.nl} feature maps, got {len(x)}.")
+
+        if self.record_task_stats:
+            cls_p3, detail = self.p3_cls_block(x[0], return_stats=True)
+            self._record_task_stats(detail)
+        else:
+            self._last_spatial_weight = None
+            cls_p3 = self.p3_cls_block(x[0])
+
+        bs = x[0].shape[0]
+        boxes = torch.cat(
+            [box_head[i](x[i]).view(bs, 4 * self.reg_max, -1) for i in range(self.nl)], dim=-1
+        )
+        scores = torch.cat(
+            [
+                cls_head[0](cls_p3).view(bs, self.nc, -1),
+                cls_head[1](x[1]).view(bs, self.nc, -1),
+                cls_head[2](x[2]).view(bs, self.nc, -1),
+            ],
+            dim=-1,
+        )
+        return dict(boxes=boxes, scores=scores, feats=x)
 
 
 class Segment(Detect):

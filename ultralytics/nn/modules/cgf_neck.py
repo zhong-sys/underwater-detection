@@ -140,7 +140,7 @@ class MKConv(nn.Module):
         identity = x
         x = self.cv1(x)                              # compress: C → c_
 
-        # Channel-wise kernel selection (K=2: small + large)
+        # Channel-wise kernel selection
         B, C_bn = x.shape[:2]
         K = 2
         kernel_w = self.kernel_selector(x)           # (B, c_*K)

@@ -1,0 +1,35 @@
+{
+  "seed": 42,
+  "data": "D:\\yolo-ce\\duo.yaml",
+  "models": {
+    "exp109": "D:\\yolo-ce\\ultralytics\\runs\\detect\\runs\\train\\baseline_exp_25-109\\weights\\best.pt",
+    "SCCF": "D:\\yolo-ce\\ultralytics\\runs\\detect\\runs\\train\\baseline_exp_25-181\\weights\\best.pt"
+  },
+  "eval": {
+    "task": "detect",
+    "mode": "val",
+    "data": "D:\\yolo-ce\\duo.yaml",
+    "imgsz": 640,
+    "batch": 16,
+    "device": "1",
+    "workers": 8,
+    "conf": 0.001,
+    "iou": 0.7,
+    "max_det": 300,
+    "augment": false,
+    "half": false,
+    "rect": true,
+    "plots": false,
+    "save_json": false,
+    "save_txt": false,
+    "verbose": false,
+    "single_cls": false,
+    "agnostic_nms": false,
+    "seed": 42,
+    "deterministic": true
+  },
+  "size_boundaries_input_pixels": {
+    "small_lt": 1024,
+    "medium_lt": 9216
+  }
+}
