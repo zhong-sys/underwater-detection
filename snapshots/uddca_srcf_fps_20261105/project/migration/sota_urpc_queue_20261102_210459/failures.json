@@ -1,0 +1,9 @@
+[
+  {
+    "model": "rtdetr_l",
+    "stage": "loader_benchmark",
+    "error": "RuntimeError('rtdetr_l loader_benchmark exited 1')",
+    "returncode": 1,
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_urpc_queue_20261102_210459/rtdetr_l_loader_benchmark_retry_20261103_085925.log"
+  }
+]

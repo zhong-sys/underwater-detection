@@ -1,0 +1,62 @@
+{
+  "models": [
+    "uddca_p3p4",
+    "uddca_p4p5",
+    "uddca_all",
+    "srcf_p4p3",
+    "srcf_both"
+  ],
+  "uddca_layers": {
+    "uddca_p3p4": [
+      4,
+      6
+    ],
+    "uddca_p4p5": [
+      6,
+      8
+    ],
+    "uddca_all": [
+      2,
+      4,
+      6,
+      8
+    ],
+    "srcf_p4p3": [
+      2,
+      4
+    ],
+    "srcf_both": [
+      2,
+      4
+    ]
+  },
+  "srcf_layers": {
+    "uddca_p3p4": [],
+    "uddca_p4p5": [],
+    "uddca_all": [],
+    "srcf_p4p3": [
+      15
+    ],
+    "srcf_both": [
+      12,
+      15
+    ]
+  },
+  "reused": {
+    "uddca_p2p3": {
+      "AP50": 0.8548612050126888,
+      "mAP50_95": 0.6735473109166316
+    },
+    "uddca_p2p3_srcf_p5p4": {
+      "AP50": 0.8650644273773527,
+      "mAP50_95": 0.6796336324759675
+    }
+  },
+  "phase_order": [
+    "three UDDCA placement controls",
+    "two SRCF controls with UDDCA fixed at P2+P3"
+  ],
+  "selection": "report validation and test honestly; do not force P2+P3 to rank first",
+  "fps": false,
+  "seed": 42
+}

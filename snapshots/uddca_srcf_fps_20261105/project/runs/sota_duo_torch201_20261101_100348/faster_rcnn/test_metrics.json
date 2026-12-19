@@ -1,0 +1,12 @@
+{
+  "coco/holothurian_precision": 0.607,
+  "coco/echinus_precision": 0.71,
+  "coco/scallop_precision": 0.455,
+  "coco/starfish_precision": 0.706,
+  "coco/bbox_mAP": 0.62,
+  "coco/bbox_mAP_50": 0.82,
+  "coco/bbox_mAP_75": 0.711,
+  "coco/bbox_mAP_s": 0.476,
+  "coco/bbox_mAP_m": 0.637,
+  "coco/bbox_mAP_l": 0.612
+}

@@ -1,0 +1,26 @@
+{
+  "status": "stopped_by_user",
+  "queue_pid": 279467,
+  "completed": [
+    "yolov8n",
+    "yolov10n",
+    "yolo_ce",
+    "ducnet",
+    "feb_yolo",
+    "faster_rcnn"
+  ],
+  "completed_tests": [
+    "yolov8n",
+    "yolov10n",
+    "yolo_ce",
+    "ducnet",
+    "feb_yolo",
+    "faster_rcnn"
+  ],
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_urpc_queue_20261102_210459",
+  "scope": "URPC seven historical comparators",
+  "total": 7,
+  "failures": [],
+  "updated": "2026-11-04 13:54:19"
+}

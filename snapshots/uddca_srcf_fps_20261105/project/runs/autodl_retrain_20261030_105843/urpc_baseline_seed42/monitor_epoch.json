@@ -1,0 +1,27 @@
+{
+  "epoch": 56,
+  "max_epochs": 300,
+  "timestamp": "2026-10-30 19:33:00",
+  "metrics_finite": true,
+  "epoch_time_seconds": 35.32703375816345,
+  "losses": [
+    1.5246939659118652,
+    1.053029179573059,
+    1.1853740215301514
+  ],
+  "metrics": {
+    "metrics/precision(B)": 0.77098,
+    "metrics/recall(B)": 0.66989,
+    "metrics/mAP50(B)": 0.74753,
+    "metrics/mAP50-95(B)": 0.4192,
+    "val/box_loss": 1.48733,
+    "val/cls_loss": 1.00076,
+    "val/dfl_loss": 1.19491
+  },
+  "learning_rates": [
+    0.008185,
+    0.008185,
+    0.008185
+  ],
+  "save_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_105843/urpc_baseline_seed42"
+}

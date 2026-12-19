@@ -1,0 +1,8 @@
+{
+  "pid": 168044,
+  "updated": "2026-11-03 00:46:00",
+  "status": "finished",
+  "queue_status": "completed_with_failures",
+  "queue_pid": 197881,
+  "policy": "record failure and continue to next model; never restart after user stop"
+}

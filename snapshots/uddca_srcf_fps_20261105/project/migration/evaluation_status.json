@@ -1,0 +1,7 @@
+{
+  "status": "passed",
+  "timestamp": "2026-10-30 02:09:05",
+  "finished": 6,
+  "total": 6,
+  "comparison": "/root/autodl-tmp/underwater/yolo-ce/migration/evaluation_comparison.json"
+}

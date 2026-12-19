@@ -1,0 +1,56 @@
+{
+  "status": "completed",
+  "queue_pid": 281640,
+  "completed": [
+    "yolov8n",
+    "yolov10n",
+    "yolo_ce",
+    "ducnet",
+    "feb_yolo",
+    "faster_rcnn",
+    "rtdetr_l"
+  ],
+  "completed_tests": [
+    "yolov8n",
+    "yolov10n",
+    "yolo_ce",
+    "ducnet",
+    "feb_yolo",
+    "faster_rcnn",
+    "rtdetr_l"
+  ],
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_urpc_queue_20261102_210459",
+  "scope": "URPC seven historical comparators",
+  "total": 7,
+  "failures": [],
+  "child_pid": 301077,
+  "current": {
+    "experiment": "rtdetr_l",
+    "role": "rtdetr_l",
+    "kind": "paper_test",
+    "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459/rtdetr_l",
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_urpc_queue_20261102_210459/rtdetr_l_paper_test_retry_20261104_135451.log"
+  },
+  "training_seed": 42,
+  "command": [
+    "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python",
+    "-B",
+    "-u",
+    "/root/autodl-tmp/underwater/yolo-ce/tools/evaluate_paper_test.py",
+    "--model",
+    "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459/rtdetr_l/weights/best.pt",
+    "--data",
+    "/root/autodl-tmp/underwater/yolo-ce/urpc2021_nonempty_balanced_811.yaml",
+    "--name",
+    "sota_urpc_torch201_rtdetr_l_20261104_135451",
+    "--source-root",
+    "/root/autodl-tmp/underwater/yolo-ce",
+    "--device",
+    "0"
+  ],
+  "epochs_completed": 0,
+  "latest_epoch": null,
+  "returncode": 0,
+  "updated": "2026-11-05 01:19:31"
+}

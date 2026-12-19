@@ -1,0 +1,56 @@
+{
+  "status": "completed",
+  "queue_pid": 199760,
+  "completed": [
+    "yolov8n",
+    "yolov10n",
+    "yolo_ce",
+    "ducnet",
+    "feb_yolo",
+    "rtdetr_l",
+    "faster_rcnn"
+  ],
+  "completed_tests": [
+    "yolov8n",
+    "yolov10n",
+    "yolo_ce",
+    "ducnet",
+    "feb_yolo",
+    "rtdetr_l",
+    "faster_rcnn"
+  ],
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_torch201_20261101_100348",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_queue_20261101_100348",
+  "scope": "DUO seven historical comparators",
+  "total": 7,
+  "failures": [],
+  "child_pid": 203119,
+  "current": {
+    "experiment": "faster_rcnn",
+    "role": "faster_rcnn",
+    "kind": "test",
+    "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_torch201_20261101_100348/faster_rcnn",
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_queue_20261101_100348/faster_rcnn_test_retry_20261103_005053.log"
+  },
+  "training_seed": 42,
+  "command": [
+    "/root/autodl-tmp/underwater/envs/mmdet_torch201/bin/python",
+    "-B",
+    "-u",
+    "/root/autodl-tmp/underwater/yolo-ce/migration/sota_entry.py",
+    "--model",
+    "faster_rcnn",
+    "--project",
+    "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_torch201_20261101_100348",
+    "--mode",
+    "test",
+    "--checkpoint",
+    "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_torch201_20261101_100348/faster_rcnn/best_coco_bbox_mAP_epoch_17.pth",
+    "--workers",
+    "0"
+  ],
+  "epochs_completed": 0,
+  "latest_epoch": null,
+  "returncode": 0,
+  "updated": "2026-11-03 03:02:12"
+}

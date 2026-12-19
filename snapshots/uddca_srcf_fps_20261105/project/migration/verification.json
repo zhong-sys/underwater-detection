@@ -1,0 +1,102 @@
+{
+  "archives": [
+    {
+      "archive": "01_project_code.zip",
+      "bytes": 1586875,
+      "files": 487,
+      "sha256": "4ece0d8cb74e10805140ed7e96c991f2c71b994fd5d887d8ef2d9861df83f298",
+      "crc_and_content_sha256": "passed",
+      "elapsed_seconds": 7.47
+    },
+    {
+      "archive": "02_dataset_DUO_811.zip",
+      "bytes": 3136446293,
+      "files": 15564,
+      "sha256": "77f13ca411e7273c42d09cd1e5e22090fd7bfbc1f19b55ea0cc91a0f47661aa7",
+      "crc_and_content_sha256": "passed",
+      "elapsed_seconds": 238.11
+    },
+    {
+      "archive": "03_dataset_URPC2021.zip",
+      "bytes": 2329783933,
+      "files": 14961,
+      "sha256": "fb5b1ae2f04f7daa1f2d1f3d3bcb9b49934e9b327d0d6bee8239a7188ef6f0b3",
+      "crc_and_content_sha256": "passed",
+      "elapsed_seconds": 213.65
+    },
+    {
+      "archive": "04_weights_and_records.zip",
+      "bytes": 64601796,
+      "files": 25,
+      "sha256": "b5835befb2d0b2dd70364bcd321acf9f757e6a6fc7572f2725d14b1647849389",
+      "crc_and_content_sha256": "passed",
+      "fps_added": true
+    }
+  ],
+  "dataset_summary": {
+    "DUO_811": {
+      "source": "D:\\duo\\DUO_811",
+      "splits": {
+        "train": {
+          "images": 6226,
+          "labels": 6226,
+          "missing_labels": []
+        },
+        "val": {
+          "images": 778,
+          "labels": 778,
+          "missing_labels": []
+        },
+        "test": {
+          "images": 778,
+          "labels": 778,
+          "missing_labels": []
+        }
+      },
+      "excluded_cache_files": [
+        "labels\\test.cache",
+        "labels\\train.cache",
+        "labels\\val.cache"
+      ],
+      "packed_files": 15564,
+      "uncompressed_bytes": 3135139831
+    },
+    "urpc2021_nonempty_balanced_811": {
+      "source": "D:\\yolo-ce\\datasets\\urpc2021_nonempty_balanced_811",
+      "splits": {
+        "train": {
+          "images": 5982,
+          "labels": 5982,
+          "missing_labels": []
+        },
+        "val": {
+          "images": 748,
+          "labels": 748,
+          "missing_labels": []
+        },
+        "test": {
+          "images": 748,
+          "labels": 748,
+          "missing_labels": []
+        }
+      },
+      "excluded_cache_files": [
+        "labels\\test.cache",
+        "labels\\train.cache",
+        "labels\\val.cache"
+      ],
+      "packed_files": 14961,
+      "uncompressed_bytes": 2329013129
+    }
+  },
+  "source_size_mtime_stable": true,
+  "training_or_model_execution": false,
+  "environment_copied": false,
+  "original_source_files_modified": false,
+  "linux_install_tested": false,
+  "fps_experiments": [
+    126,
+    151
+  ],
+  "dependency_metadata_check": "passed (Linux markers, source Python; no Linux installation)"
+}

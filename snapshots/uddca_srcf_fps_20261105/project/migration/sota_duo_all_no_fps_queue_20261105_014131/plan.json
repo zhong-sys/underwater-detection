@@ -1,0 +1,15 @@
+{
+  "dataset": "duo",
+  "models": [
+    "uddca_all_srcf"
+  ],
+  "seed": 42,
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_all_no_fps_torch201_20261105_014131",
+  "directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_all_no_fps_queue_20261105_014131",
+  "after_status": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_all_combo_queue_20261104_133352/status.json",
+  "single_gpu": true,
+  "device": 0,
+  "initialization": "original DUO train_exp97 entry; only model YAML and output paths change; pretrained=False; FPS disabled",
+  "loader_optimization": "original workers=8; no loader optimization",
+  "evaluation": "original paper test protocol for six Ultralytics models; native COCO evaluator for Faster R-CNN"
+}

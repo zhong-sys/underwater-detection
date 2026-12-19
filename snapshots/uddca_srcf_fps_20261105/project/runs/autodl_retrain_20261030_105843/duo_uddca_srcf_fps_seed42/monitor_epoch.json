@@ -1,0 +1,24 @@
+{
+  "epoch": 273,
+  "max_epochs": 300,
+  "timestamp": "2026-10-30 18:52:59",
+  "metrics_finite": true,
+  "epoch_time_seconds": 43.198638916015625,
+  "losses": [
+    0.7106279134750366,
+    0.45588821172714233,
+    0.8889980316162109
+  ],
+  "metrics": {
+    "metrics/precision(B)": 0.851227908673269,
+    "metrics/recall(B)": 0.7773232623534407,
+    "metrics/mAP50(B)": 0.8517262791819169,
+    "metrics/mAP50-95(B)": 0.654603858524214
+  },
+  "learning_rates": [
+    0.001057,
+    0.001057,
+    0.001057
+  ],
+  "save_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_105843/duo_uddca_srcf_fps_seed42"
+}

@@ -1,0 +1,9 @@
+{
+  "pid": 281777,
+  "updated": "2026-11-05 01:19:38",
+  "status": "finished",
+  "queue_pid": 281640,
+  "queue_status": "completed",
+  "directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_urpc_queue_20261102_210459",
+  "recovery_attempts": {}
+}

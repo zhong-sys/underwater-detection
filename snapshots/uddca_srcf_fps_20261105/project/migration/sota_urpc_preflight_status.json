@@ -1,0 +1,50 @@
+{
+  "status": "passed",
+  "splits": [
+    {
+      "split": "train",
+      "images": 5982,
+      "annotations": 43390
+    },
+    {
+      "split": "val",
+      "images": 748,
+      "annotations": 5424
+    },
+    {
+      "split": "test",
+      "images": 748,
+      "annotations": 5424
+    }
+  ],
+  "models": [
+    {
+      "model": "yolov8n",
+      "returncode": 0
+    },
+    {
+      "model": "yolov10n",
+      "returncode": 0
+    },
+    {
+      "model": "yolo_ce",
+      "returncode": 0
+    },
+    {
+      "model": "ducnet",
+      "returncode": 0
+    },
+    {
+      "model": "feb_yolo",
+      "returncode": 0
+    },
+    {
+      "model": "rtdetr_l",
+      "returncode": 0
+    },
+    {
+      "model": "faster_rcnn",
+      "returncode": 0
+    }
+  ]
+}

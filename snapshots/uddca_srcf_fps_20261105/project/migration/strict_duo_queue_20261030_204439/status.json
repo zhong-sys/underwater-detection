@@ -1,0 +1,39 @@
+{
+  "status": "stopped_by_user",
+  "scope": "DUO non-baseline only",
+  "queue_pid": 38857,
+  "child_pid": 38858,
+  "current": {
+    "experiment": 97,
+    "role": "uddca",
+    "kind": "train",
+    "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/train_exp97_20261030_204439.py",
+    "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_20261030_204439/exp97_duo_uddca",
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_20261030_204439/exp97.log"
+  },
+  "completed": [],
+  "completed_tests": [],
+  "total": 3,
+  "epochs_completed": 13,
+  "latest_epoch": {
+    "epoch": "13",
+    "time": "587.859",
+    "train/box_loss": "1.1946",
+    "train/cls_loss": "0.95103",
+    "train/dfl_loss": "1.11562",
+    "metrics/precision(B)": "0.62198",
+    "metrics/recall(B)": "0.55278",
+    "metrics/mAP50(B)": "0.58612",
+    "metrics/mAP50-95(B)": "0.37173",
+    "val/box_loss": "1.07585",
+    "val/cls_loss": "0.85079",
+    "val/dfl_loss": "1.10074",
+    "lr/pg0": "0.009604",
+    "lr/pg1": "0.009604",
+    "lr/pg2": "0.009604"
+  },
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_20261030_204439",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_20261030_204439",
+  "updated": "2026-10-30 20:56:10",
+  "returncode": -15
+}

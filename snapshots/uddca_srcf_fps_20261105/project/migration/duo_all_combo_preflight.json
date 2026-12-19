@@ -1,0 +1,378 @@
+{
+  "status": "passed",
+  "device": "CPU only",
+  "models": {
+    "uddca_all_srcf": {
+      "fps_enabled": false,
+      "optimizer_step_finite": true,
+      "yaml_sha256": "4ad96d4d35b82c883fc0743dcbf5d5786018b93a0fcfc558f856d2d97b5fc7d1",
+      "uddca": [
+        2,
+        4,
+        6,
+        8
+      ],
+      "srcf": [
+        12
+      ],
+      "parameters": 2528935,
+      "features": {
+        "2": {
+          "inputs": [
+            {
+              "shape": [
+                1,
+                32,
+                160,
+                160
+              ],
+              "mean": -0.012731789611279964,
+              "std": 0.05197221413254738,
+              "min": -0.16678236424922943,
+              "max": 0.2793775200843811
+            }
+          ],
+          "output": {
+            "shape": [
+              1,
+              64,
+              160,
+              160
+            ],
+            "mean": -0.0005678271409124136,
+            "std": 0.004474136978387833,
+            "min": -0.01984453946352005,
+            "max": 0.017555879428982735
+          }
+        },
+        "4": {
+          "inputs": [
+            {
+              "shape": [
+                1,
+                64,
+                80,
+                80
+              ],
+              "mean": -0.00021256932814139873,
+              "std": 0.0012983882334083319,
+              "min": -0.0062194643542170525,
+              "max": 0.004914920311421156
+            }
+          ],
+          "output": {
+            "shape": [
+              1,
+              128,
+              80,
+              80
+            ],
+            "mean": -1.3195956853451207e-05,
+            "std": 0.00010935099271591753,
+            "min": -0.0004679574631154537,
+            "max": 0.00044031321885995567
+          }
+        },
+        "6": {
+          "inputs": [
+            {
+              "shape": [
+                1,
+                128,
+                40,
+                40
+              ],
+              "mean": 2.695510829653358e-06,
+              "std": 3.0318893550429493e-05,
+              "min": -0.00013503179070539773,
+              "max": 0.00011704409553203732
+            }
+          ],
+          "output": {
+            "shape": [
+              1,
+              128,
+              40,
+              40
+            ],
+            "mean": -2.0186991633863727e-08,
+            "std": 2.5333210942335427e-06,
+            "min": -9.48355591390282e-06,
+            "max": 9.938344192050863e-06
+          }
+        },
+        "8": {
+          "inputs": [
+            {
+              "shape": [
+                1,
+                256,
+                20,
+                20
+              ],
+              "mean": 1.9901650105680346e-08,
+              "std": 7.304194014068344e-07,
+              "min": -3.4080544537573587e-06,
+              "max": 3.0323089958983473e-06
+            }
+          ],
+          "output": {
+            "shape": [
+              1,
+              256,
+              20,
+              20
+            ],
+            "mean": -3.869442544157664e-09,
+            "std": 5.454351992284501e-08,
+            "min": -2.2595929749513743e-07,
+            "max": 1.8985849692398915e-07
+          }
+        },
+        "12": {
+          "inputs": [
+            {
+              "shape": [
+                1,
+                256,
+                40,
+                40
+              ],
+              "mean": 7.95217780513724e-11,
+              "std": 1.0865920385683125e-09,
+              "min": -5.326870056165944e-09,
+              "max": 3.915685553579351e-09
+            },
+            {
+              "shape": [
+                1,
+                128,
+                40,
+                40
+              ],
+              "mean": -2.0186991633863727e-08,
+              "std": 2.5333210942335427e-06,
+              "min": -9.48355591390282e-06,
+              "max": 9.938344192050863e-06
+            }
+          ],
+          "output": {
+            "shape": [
+              1,
+              384,
+              40,
+              40
+            ],
+            "mean": -6.675707098224848e-09,
+            "std": 1.4625871926909895e-06,
+            "min": -9.483329449722078e-06,
+            "max": 9.938145922205877e-06
+          }
+        }
+      },
+      "gradient_norms": {
+        "existing": 11.716728180858683,
+        "uddca": 6.332090586443476,
+        "srcf": 0.01224594762982157
+      },
+      "residual_checks": [
+        "UDDCA gamma=0 identity; gate in [0,1]",
+        "UDDCA gamma=0 identity; gate in [0,1]",
+        "UDDCA gamma=0 identity; gate in [0,1]",
+        "UDDCA gamma=0 identity; gate in [0,1]",
+        "SRCF alpha->0 equals Concat; cosine +/-1 yields 1 +/- alpha, alpha in (0,.5)"
+      ],
+      "loss": 3.604405641555786
+    },
+    "uddca_all_srcf_fps": {
+      "fps_enabled": true,
+      "optimizer_step_finite": true,
+      "yaml_sha256": "28a9d08d8f24dadfdb87aa98a451ede0bef622cc3fd909874a018eabb5fa76f0",
+      "uddca": [
+        2,
+        4,
+        6,
+        8
+      ],
+      "srcf": [
+        12
+      ],
+      "parameters": 2528935,
+      "features": {
+        "2": {
+          "inputs": [
+            {
+              "shape": [
+                1,
+                32,
+                160,
+                160
+              ],
+              "mean": -0.0002722610079217702,
+              "std": 0.04619002342224121,
+              "min": -0.1573697030544281,
+              "max": 0.23571288585662842
+            }
+          ],
+          "output": {
+            "shape": [
+              1,
+              64,
+              160,
+              160
+            ],
+            "mean": -0.00014778606418985873,
+            "std": 0.004298223648220301,
+            "min": -0.01779920421540737,
+            "max": 0.01803448051214218
+          }
+        },
+        "4": {
+          "inputs": [
+            {
+              "shape": [
+                1,
+                64,
+                80,
+                80
+              ],
+              "mean": -0.00017513579223304987,
+              "std": 0.0012732023606076837,
+              "min": -0.005158710293471813,
+              "max": 0.004692149814218283
+            }
+          ],
+          "output": {
+            "shape": [
+              1,
+              128,
+              80,
+              80
+            ],
+            "mean": -1.5854275261517614e-05,
+            "std": 0.0001091964149964042,
+            "min": -0.0004607367445714772,
+            "max": 0.0004740309959743172
+          }
+        },
+        "6": {
+          "inputs": [
+            {
+              "shape": [
+                1,
+                128,
+                40,
+                40
+              ],
+              "mean": -1.2487554386098054e-06,
+              "std": 3.06720903608948e-05,
+              "min": -0.00011630343942670152,
+              "max": 0.00012462348968256265
+            }
+          ],
+          "output": {
+            "shape": [
+              1,
+              128,
+              40,
+              40
+            ],
+            "mean": -1.765846668888571e-08,
+            "std": 2.5269905563618522e-06,
+            "min": -1.050683295034105e-05,
+            "max": 1.013988639897434e-05
+          }
+        },
+        "8": {
+          "inputs": [
+            {
+              "shape": [
+                1,
+                256,
+                20,
+                20
+              ],
+              "mean": 4.153879373802738e-08,
+              "std": 7.423811894113896e-07,
+              "min": -2.8307542834227206e-06,
+              "max": 3.403563368920004e-06
+            }
+          ],
+          "output": {
+            "shape": [
+              1,
+              256,
+              20,
+              20
+            ],
+            "mean": -2.6692142940376584e-10,
+            "std": 6.105582173177027e-08,
+            "min": -2.722076999361889e-07,
+            "max": 2.100966298712592e-07
+          }
+        },
+        "12": {
+          "inputs": [
+            {
+              "shape": [
+                1,
+                256,
+                40,
+                40
+              ],
+              "mean": -5.216320778100858e-11,
+              "std": 1.3343484095429403e-09,
+              "min": -4.988695234686702e-09,
+              "max": 4.179274259996646e-09
+            },
+            {
+              "shape": [
+                1,
+                128,
+                40,
+                40
+              ],
+              "mean": -1.765846668888571e-08,
+              "std": 2.5269905563618522e-06,
+              "min": -1.050683295034105e-05,
+              "max": 1.013988639897434e-05
+            }
+          ],
+          "output": {
+            "shape": [
+              1,
+              384,
+              40,
+              40
+            ],
+            "mean": -5.920682610849326e-09,
+            "std": 1.4589351167160203e-06,
+            "min": -1.0506509170227218e-05,
+            "max": 1.0139864571101498e-05
+          }
+        }
+      },
+      "gradient_norms": {
+        "existing": 14.20107010823671,
+        "uddca": 7.752793013457994,
+        "srcf": 0.01281245049849698
+      },
+      "residual_checks": [
+        "UDDCA gamma=0 identity; gate in [0,1]",
+        "UDDCA gamma=0 identity; gate in [0,1]",
+        "UDDCA gamma=0 identity; gate in [0,1]",
+        "UDDCA gamma=0 identity; gate in [0,1]",
+        "SRCF alpha->0 equals Concat; cosine +/-1 yields 1 +/- alpha, alpha in (0,.5)"
+      ],
+      "loss": 3.93985652923584
+    }
+  },
+  "source": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/__init__.py",
+  "normalization_review": "Unchanged modules: CSP output has one BN+SiLU; SRCF projects each input with one BN+SiLU, cosine normalizes embeddings, raw concatenated output has no added BN/activation.",
+  "optimization_review": "Preserve original from-scratch SGD lr=.01, no pretrained groups/freeze; record separate custom/existing gradient norms. No LR tuning in placement comparison.",
+  "limitation": "Synthetic activation and gradient smoke checks establish numeric compatibility, not trained-data distribution equivalence or a mechanism claim.",
+  "sources": {
+    "uddca.py": "9203c8bd5684176803bb04cedfda3fd220ee6199bf12adfda9aced52d4f7a2e1",
+    "srcf.py": "1ff9ae3d8db7c90a3cd247226946e802363ceaf21ea9371fc8ec2616c4a88a9a"
+  }
+}

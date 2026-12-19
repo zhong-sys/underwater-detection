@@ -1,0 +1,19 @@
+{
+  "model": "rtdetr_l",
+  "selected_workers": 4,
+  "observations": [
+    {
+      "workers": 0,
+      "seconds_per_batch": 0.21550486981868744
+    },
+    {
+      "workers": 2,
+      "seconds_per_batch": 0.11776648958524068
+    },
+    {
+      "workers": 4,
+      "seconds_per_batch": 0.08699196788171927
+    }
+  ],
+  "criterion": "at least 10% faster than workers=0; training loader only; no precision/batch change"
+}

@@ -1,0 +1,40 @@
+{
+  "results": [
+    {
+      "model": "yolov8n",
+      "returncode": 0,
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_preflight_runtime/yolov8n.log"
+    },
+    {
+      "model": "yolov10n",
+      "returncode": 0,
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_preflight_runtime/yolov10n.log"
+    },
+    {
+      "model": "yolo_ce",
+      "returncode": 0,
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_preflight_runtime/yolo_ce.log"
+    },
+    {
+      "model": "ducnet",
+      "returncode": 0,
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_preflight_runtime/ducnet.log"
+    },
+    {
+      "model": "feb_yolo",
+      "returncode": 0,
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_preflight_runtime/feb_yolo.log"
+    },
+    {
+      "model": "rtdetr_l",
+      "returncode": 0,
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_preflight_runtime/rtdetr_l.log"
+    },
+    {
+      "model": "faster_rcnn",
+      "returncode": 0,
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_preflight_runtime/faster_rcnn.log"
+    }
+  ],
+  "status": "passed"
+}

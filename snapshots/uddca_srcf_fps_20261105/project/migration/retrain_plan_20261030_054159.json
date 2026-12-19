@@ -1,0 +1,56 @@
+{
+  "created": "20261030_054159",
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_054159",
+  "runs": [
+    {
+      "experiment": "exp92",
+      "dataset": "duo",
+      "role": "baseline",
+      "source_args": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-92/args.yaml",
+      "recipe": "/root/autodl-tmp/underwater/yolo-ce/migration/retrain_recipes/20261030_054159/exp92.json",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_054159/duo_baseline_seed42"
+    },
+    {
+      "experiment": "exp109",
+      "dataset": "duo",
+      "role": "uddca_srcf",
+      "source_args": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-109/args.yaml",
+      "recipe": "/root/autodl-tmp/underwater/yolo-ce/migration/retrain_recipes/20261030_054159/exp109.json",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_054159/duo_uddca_srcf_seed42"
+    },
+    {
+      "experiment": "exp126",
+      "dataset": "duo",
+      "role": "uddca_srcf_fps",
+      "source_args": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-126/args.yaml",
+      "recipe": "/root/autodl-tmp/underwater/yolo-ce/migration/retrain_recipes/20261030_054159/exp126.json",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_054159/duo_uddca_srcf_fps_seed42"
+    },
+    {
+      "experiment": "exp152",
+      "dataset": "urpc",
+      "role": "baseline",
+      "source_args": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-152/args.yaml",
+      "recipe": "/root/autodl-tmp/underwater/yolo-ce/migration/retrain_recipes/20261030_054159/exp152.json",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_054159/urpc_baseline_seed42"
+    },
+    {
+      "experiment": "exp150",
+      "dataset": "urpc",
+      "role": "uddca_srcf",
+      "source_args": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-150/args.yaml",
+      "recipe": "/root/autodl-tmp/underwater/yolo-ce/migration/retrain_recipes/20261030_054159/exp150.json",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_054159/urpc_uddca_srcf_seed42"
+    },
+    {
+      "experiment": "exp151",
+      "dataset": "urpc",
+      "role": "uddca_srcf_fps",
+      "source_args": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-151/args.yaml",
+      "recipe": "/root/autodl-tmp/underwater/yolo-ce/migration/retrain_recipes/20261030_054159/exp151.json",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_054159/urpc_uddca_srcf_fps_seed42"
+    }
+  ],
+  "initialization": "from model YAML, pretrained=False, resume=False",
+  "original_training_hyperparameters_preserved": true
+}

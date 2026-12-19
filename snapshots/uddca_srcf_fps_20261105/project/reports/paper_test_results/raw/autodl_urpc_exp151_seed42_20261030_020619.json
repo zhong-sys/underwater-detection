@@ -1,0 +1,88 @@
+{
+  "name": "autodl_urpc_exp151_seed42_20261030_020619",
+  "dataset": "/root/autodl-tmp/underwater/yolo-ce/urpc2021_nonempty_balanced_811.yaml",
+  "resolved_test_split": "/root/autodl-tmp/underwater/datasets/urpc2021_nonempty_balanced_811/images/test",
+  "checkpoint": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-151/weights/best.pt",
+  "checkpoint_relative": "ultralytics/runs/detect/runs/train/baseline_exp_25-151/weights/best.pt",
+  "ultralytics_source": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/__init__.py",
+  "ultralytics_version": "8.4.57",
+  "images": 748,
+  "instances": 5424,
+  "gt_by_class": {
+    "0": 684,
+    "2": 1063,
+    "3": 1055,
+    "1": 2622
+  },
+  "best_epoch": 230,
+  "best_epoch_source": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-151/results.csv:metrics/mAP50-95(B)",
+  "best_val_map50_95_from_results_csv": 0.47807,
+  "trained_epochs": 300,
+  "training_seed": 42,
+  "training_args_yaml": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-151/args.yaml",
+  "training_results_csv": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-151/results.csv",
+  "precision": 0.830744177957602,
+  "recall": 0.7666144899181754,
+  "AP50": 0.8359132077658403,
+  "AP75": 0.5391794741063216,
+  "AP90": 0.044057489127014945,
+  "mAP50_95": 0.49837915535078386,
+  "parameters": 2649623,
+  "parameters_m": 2.649623,
+  "parameters_eval_fused": 2642295,
+  "parameters_eval_fused_m": 2.642295,
+  "GFLOPs_640": 7.432038400000001,
+  "speed_ms_per_image": {
+    "preprocess": 0.12946704571897333,
+    "inference": 0.9858628565614874,
+    "loss": 0.0005951649285255269,
+    "postprocess": 0.44653736513088094
+  },
+  "protocol": "split=test;imgsz=640;batch=16;conf=0.001;NMS_iou=0.70;max_det=300;rect=true;augment=false;half=false;seed=42;workers=0",
+  "per_class": [
+    {
+      "class_id": 0,
+      "class_name": "holothurian",
+      "gt_instances": 684,
+      "precision": 0.8332417291156348,
+      "recall": 0.693987226901721,
+      "AP50": 0.7614869692693735,
+      "AP75": 0.43622442130040423,
+      "AP90": 0.028830935438812537,
+      "AP50_95": 0.42938037517958216
+    },
+    {
+      "class_id": 1,
+      "class_name": "echinus",
+      "gt_instances": 2622,
+      "precision": 0.856644584423522,
+      "recall": 0.859201928127055,
+      "AP50": 0.9106858393517735,
+      "AP75": 0.5667369131955449,
+      "AP90": 0.023648728093106575,
+      "AP50_95": 0.5263665295627367
+    },
+    {
+      "class_id": 2,
+      "class_name": "scallop",
+      "gt_instances": 1063,
+      "precision": 0.8066922363106529,
+      "recall": 0.6876763875823142,
+      "AP50": 0.7803850842359704,
+      "AP75": 0.5469810240494144,
+      "AP90": 0.06731651664022958,
+      "AP50_95": 0.4864789370349188
+    },
+    {
+      "class_id": 3,
+      "class_name": "starfish",
+      "gt_instances": 1055,
+      "precision": 0.8263981619805983,
+      "recall": 0.8255924170616113,
+      "AP50": 0.8910949382062437,
+      "AP75": 0.6067755378799227,
+      "AP90": 0.056433776335911075,
+      "AP50_95": 0.5512907796258978
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "status": "completed_with_failures",
+  "queue_pid": 197881,
+  "completed": [
+    "yolov8n",
+    "yolov10n",
+    "yolo_ce",
+    "ducnet",
+    "feb_yolo",
+    "rtdetr_l"
+  ],
+  "completed_tests": [
+    "yolov8n",
+    "yolov10n",
+    "yolo_ce",
+    "ducnet",
+    "feb_yolo",
+    "rtdetr_l"
+  ],
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_torch201_20261101_100348",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_queue_20261101_100348",
+  "scope": "DUO seven historical comparators",
+  "total": 7,
+  "failures": [
+    {
+      "model": "faster_rcnn",
+      "stage": "loader_benchmark",
+      "error": "RuntimeError('faster_rcnn loader_benchmark exited 1')",
+      "returncode": 1,
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_queue_20261101_100348/faster_rcnn_loader_benchmark_retry_20261102_082502.log"
+    }
+  ],
+  "updated": "2026-11-03 00:45:55"
+}

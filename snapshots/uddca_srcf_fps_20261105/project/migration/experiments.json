@@ -1,0 +1,82 @@
+[
+  {
+    "dataset": "DUO",
+    "model": "YOLO11n",
+    "seed": 42,
+    "source_run": "D:\\yolo-ce\\ultralytics\\runs\\detect\\runs\\train\\baseline_exp_25-92",
+    "archive_run": "yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-92",
+    "files": [
+      "args.yaml",
+      "results.csv",
+      "weights/best.pt",
+      "weights/last.pt"
+    ]
+  },
+  {
+    "dataset": "DUO",
+    "model": "UDDCA+SRCF",
+    "seed": 42,
+    "source_run": "D:\\yolo-ce\\ultralytics\\runs\\detect\\runs\\train\\baseline_exp_25-109",
+    "archive_run": "yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-109",
+    "files": [
+      "args.yaml",
+      "results.csv",
+      "weights/best.pt",
+      "weights/last.pt"
+    ]
+  },
+  {
+    "dataset": "URPC2021",
+    "model": "YOLO11n",
+    "seed": 42,
+    "source_run": "D:\\yolo-ce\\ultralytics\\runs\\detect\\runs\\train\\baseline_exp_25-152",
+    "archive_run": "yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-152",
+    "files": [
+      "args.yaml",
+      "results.csv",
+      "weights/best.pt",
+      "weights/last.pt"
+    ]
+  },
+  {
+    "dataset": "URPC2021",
+    "model": "UDDCA+SRCF",
+    "seed": 42,
+    "source_run": "D:\\yolo-ce\\ultralytics\\runs\\detect\\runs\\train\\baseline_exp_25-150",
+    "archive_run": "yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-150",
+    "files": [
+      "args.yaml",
+      "results.csv",
+      "weights/best.pt",
+      "weights/last.pt"
+    ]
+  },
+  {
+    "dataset": "DUO",
+    "model": "UDDCA+SRCF+FPS",
+    "seed": 42,
+    "source_run": "D:\\yolo-ce\\ultralytics\\runs\\detect\\runs\\train\\baseline_exp_25-126",
+    "archive_run": "yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-126",
+    "files": [
+      "args.yaml",
+      "results.csv",
+      "weights/best.pt",
+      "weights/last.pt"
+    ],
+    "model_yaml": "yolo11n-uddca-srcf-p5p4-only-fps.yaml"
+  },
+  {
+    "dataset": "URPC2021",
+    "model": "UDDCA+SRCF+FPS",
+    "seed": 42,
+    "source_run": "D:\\yolo-ce\\ultralytics\\runs\\detect\\runs\\train\\baseline_exp_25-151",
+    "archive_run": "yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-151",
+    "files": [
+      "args.yaml",
+      "results.csv",
+      "weights/best.pt",
+      "weights/last.pt"
+    ],
+    "model_yaml": "yolo11n-uddca-srcf-p5p4-only-fps.yaml"
+  }
+]

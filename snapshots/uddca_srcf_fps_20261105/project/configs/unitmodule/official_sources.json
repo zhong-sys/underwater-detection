@@ -1,0 +1,85 @@
+{
+  "repo": "https://github.com/LEFTeyex/UnitModule",
+  "commit": "039c015324930326b9ba19cf73b9ae884bea9193",
+  "paper_doi": "https://doi.org/10.1016/j.patcog.2024.110435",
+  "paper_read": "https://arxiv.org/html/2309.04708v2",
+  "published_pdf_access": "DOI redirect was inaccessible; author arXiv v2 used for paper text, pinned official code authoritative for implementation",
+  "files": [
+    {
+      "path": "LICENSE",
+      "git_blob_sha": "859d60523a7d8e3730d52e271b84f6dfadfc6dd7"
+    },
+    {
+      "path": "README.md",
+      "git_blob_sha": "a6f95009e3e89aa64b448d70818711c1aca473be"
+    },
+    {
+      "path": "configs/unitmodule/unitmodule.py",
+      "git_blob_sha": "be61816bc5b8de51ea512556801f8093256191e6"
+    },
+    {
+      "path": "configs/yolov8/unitmodule_yolov8_s_100e_duo.py",
+      "git_blob_sha": "9adc56b1da3fdecff63544f1123aa9cc5a49e5b7"
+    },
+    {
+      "path": "configs/yolov8/yolov8_s_100e_duo.py",
+      "git_blob_sha": "910351bcbf98242b6fb361862b5ea17e91cba164"
+    },
+    {
+      "path": "unitmodule/datasets/transforms/colorspace.py",
+      "git_blob_sha": "7da9c43c70837300599f609f4faef23f20ab9bb0"
+    },
+    {
+      "path": "unitmodule/models/__init__.py",
+      "git_blob_sha": "7c76f8b7421f789283711dbfd2278324b80a004b"
+    },
+    {
+      "path": "unitmodule/models/data_preprocessors/__init__.py",
+      "git_blob_sha": "c81a5a850cb676e61333cd86b142998e05ba4c39"
+    },
+    {
+      "path": "unitmodule/models/data_preprocessors/data_preprocessor.py",
+      "git_blob_sha": "35a40656822a37817205184f49ca0b0769995045"
+    },
+    {
+      "path": "unitmodule/models/data_preprocessors/unit_module.py",
+      "git_blob_sha": "e92fdb3a5910a92d39f96c47ff218f5107884e54"
+    },
+    {
+      "path": "unitmodule/models/detectors/__init__.py",
+      "git_blob_sha": "e04976f58ee01165397bc94022a87290dc8c5d64"
+    },
+    {
+      "path": "unitmodule/models/detectors/unit_detectors.py",
+      "git_blob_sha": "cc4440abccd76e57b8afbcb636e4e8b434b5c15f"
+    },
+    {
+      "path": "unitmodule/models/detectors/unit_distributed.py",
+      "git_blob_sha": "c0a4a341bfe4d8ba5960e902fdbd3cffdd5a0f0c"
+    },
+    {
+      "path": "unitmodule/models/losses/__init__.py",
+      "git_blob_sha": "1c063dc6adaf3d7d3650d56dbd7a4a6e41deea7b"
+    },
+    {
+      "path": "unitmodule/models/losses/assisting_color_cast_loss.py",
+      "git_blob_sha": "b15129b19c3bbc0948c004e33bb4fcc810d1f141"
+    },
+    {
+      "path": "unitmodule/models/losses/color_cast_loss.py",
+      "git_blob_sha": "4f8586488e61c2ca8db0bc985d1793a7a5421e1b"
+    },
+    {
+      "path": "unitmodule/models/losses/saturated_pixel_loss.py",
+      "git_blob_sha": "444e59e31c340aa424bcbf46ad8f7e0d3628b1a9"
+    },
+    {
+      "path": "unitmodule/models/losses/total_variation_loss.py",
+      "git_blob_sha": "8c46acac1ff6dc682347ecb0ed60e59d6a7ed518"
+    },
+    {
+      "path": "unitmodule/models/losses/transmission_loss.py",
+      "git_blob_sha": "dcd715a03b916f376e8c0ed4b026319cb4b10e0c"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "created": "20261030_204439",
+  "scope": "DUO non-baseline only",
+  "runs": [
+    {
+      "experiment": 97,
+      "role": "uddca",
+      "kind": "train",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/train_exp97_20261030_204439.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_20261030_204439/exp97_duo_uddca",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_20261030_204439/exp97.log"
+    },
+    {
+      "experiment": 109,
+      "role": "srcf",
+      "kind": "train",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/train_exp109_20261030_204439.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_20261030_204439/exp109_duo_srcf",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_20261030_204439/exp109.log"
+    },
+    {
+      "experiment": 126,
+      "role": "fps",
+      "kind": "train",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/train_exp126_20261030_204439.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_20261030_204439/exp126_duo_fps",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_20261030_204439/exp126.log"
+    }
+  ],
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_20261030_204439",
+  "queue_pid": 38857,
+  "single_gpu": true,
+  "initialization": "from YAML; pretrained=False; resume=False",
+  "test_reference_mAP50_95": {
+    "97": 0.6813057970888162,
+    "109": 0.6865680267211569,
+    "126": 0.6876409365663464
+  },
+  "selection": "original validation-based best.pt; no test-based tuning",
+  "tests": [
+    {
+      "experiment": 97,
+      "role": "uddca",
+      "kind": "test",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/test_exp97.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_20261030_204439/exp97_duo_uddca",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_20261030_204439/test_exp97.log"
+    },
+    {
+      "experiment": 109,
+      "role": "srcf",
+      "kind": "test",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/test_exp109.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_20261030_204439/exp109_duo_srcf",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_20261030_204439/test_exp109.log"
+    },
+    {
+      "experiment": 126,
+      "role": "fps",
+      "kind": "test",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/test_exp126.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_20261030_204439/exp126_duo_fps",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_20261030_204439/test_exp126.log"
+    }
+  ],
+  "order": "three training runs, then three original-test.py evaluations"
+}

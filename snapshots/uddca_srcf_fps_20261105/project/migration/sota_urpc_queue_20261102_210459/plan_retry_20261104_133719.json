@@ -1,0 +1,15 @@
+{
+  "dataset": "urpc",
+  "models": [
+    "rtdetr_l"
+  ],
+  "seed": 42,
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459",
+  "directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_urpc_queue_20261102_210459",
+  "after_status": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_positions_queue_20261103_234651/status.json",
+  "single_gpu": true,
+  "device": 0,
+  "initialization": "historical saved recipes: first five from YAML; RT-DETR and Faster R-CNN from original initial weights",
+  "loader_optimization": "RT-DETR and Faster R-CNN only: benchmark 0/2/4 workers; keep original batch and precision",
+  "evaluation": "original paper test protocol for six Ultralytics models; native COCO evaluator for Faster R-CNN"
+}

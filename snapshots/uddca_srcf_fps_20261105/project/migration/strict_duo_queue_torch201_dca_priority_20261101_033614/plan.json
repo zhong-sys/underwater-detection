@@ -1,0 +1,68 @@
+{
+  "created": "20261101_033614",
+  "scope": "Selected DUO experiments only",
+  "runs": [
+    {
+      "experiment": "dca_only",
+      "role": "dca_only",
+      "kind": "train",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/train_expdca_only_20261101_033614.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_dca_priority_20261101_033614/duo_dca_only",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_dca_priority_20261101_033614/expdca_only.log"
+    },
+    {
+      "experiment": "dca_srcf",
+      "role": "dca_srcf",
+      "kind": "train",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/train_expdca_srcf_20261101_033614.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_dca_priority_20261101_033614/duo_dca_srcf",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_dca_priority_20261101_033614/expdca_srcf.log"
+    }
+  ],
+  "training_seed": 42,
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_dca_priority_20261101_033614",
+  "queue_pid": 106956,
+  "single_gpu": true,
+  "python_executable": "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python3.9",
+  "environment_audit": "/root/autodl-tmp/underwater/yolo-ce/migration/env_torch201_preflight.json",
+  "initialization": "from YAML; pretrained=False; resume=False",
+  "test_reference_mAP50_95": {},
+  "selection": "original validation-based best.pt; no test-based tuning",
+  "tests": [
+    {
+      "experiment": "dca_only",
+      "role": "dca_only",
+      "kind": "test",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/test_expdca_only.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_dca_priority_20261101_033614/duo_dca_only",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_dca_priority_20261101_033614/test_expdca_only.log"
+    },
+    {
+      "experiment": "dca_srcf",
+      "role": "dca_srcf",
+      "kind": "test",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/test_expdca_srcf.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_dca_priority_20261101_033614/duo_dca_srcf",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_dca_priority_20261101_033614/test_expdca_srcf.log"
+    },
+    {
+      "experiment": "dca_only",
+      "role": "dca_only",
+      "kind": "paper_test",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/tools/evaluate_paper_test.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_dca_priority_20261101_033614/duo_dca_only",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_dca_priority_20261101_033614/paper_test_expdca_only.log",
+      "eval_name": "torch201_dca_priority_expdca_only_20261101_033614"
+    },
+    {
+      "experiment": "dca_srcf",
+      "role": "dca_srcf",
+      "kind": "paper_test",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/tools/evaluate_paper_test.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_dca_priority_20261101_033614/duo_dca_srcf",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_dca_priority_20261101_033614/paper_test_expdca_srcf.log",
+      "eval_name": "torch201_dca_priority_expdca_srcf_20261101_033614"
+    }
+  ],
+  "order": "each selected training run followed by its test evaluations"
+}

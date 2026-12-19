@@ -1,0 +1,39 @@
+output: runs/paper_visualization/paper_20261017
+split: test
+device: '0'
+imgsz: 640
+batch: 16
+cache_conf: 0.001
+display_conf: 0.25
+iou: 0.70
+max_det: 300
+rect: true
+half: false
+augment: false
+seed: 42
+workers: 0
+font: Times New Roman
+dpi: 600
+show_confidence: false
+candidates: 16
+figure_width: 7.2  # inches: intended double-column print width
+title_fontsize: 9
+label_fontsize: 6
+box_linewidth: 0.65
+zoom_height_ratio: 0.65
+roi_aspect: 2.7
+class_names: [holothurian, echinus, scallop, starfish]
+class_colors: ['#0072B2', '#D55E00', '#009E73', '#CC79A7']
+datasets:
+  duo:
+    data: duo.yaml
+    models:
+      - {name: YOLO11n, adapter: yolo, weights: ultralytics/runs/detect/runs/train/baseline_exp_25-92/weights/best.pt}
+      - {name: YOLOv8n, adapter: yolo, weights: ultralytics/runs/detect/runs/train/baseline_exp_25-218/weights/best.pt}
+      - {name: 'Ours (DGRE+CSMF+SBS)', display_name: Ours, adapter: yolo, weights: ultralytics/runs/detect/runs/train/baseline_exp_25-126/weights/best.pt}
+  urpc2021:
+    data: urpc2021_nonempty_balanced_811.yaml
+    models:
+      - {name: YOLO11n, adapter: yolo, weights: ultralytics/runs/detect/runs/train/baseline_exp_25-152/weights/best.pt}
+      - {name: YOLOv8n, adapter: yolo, weights: ultralytics/runs/detect/runs/train/baseline_exp_25-221/weights/best.pt}
+      - {name: 'Ours (DGRE+CSMF+SBS)', display_name: Ours, adapter: yolo, weights: ultralytics/runs/detect/runs/train/baseline_exp_25-151/weights/best.pt}

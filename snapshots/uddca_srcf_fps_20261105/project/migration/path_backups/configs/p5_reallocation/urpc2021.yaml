@@ -1,0 +1,11 @@
+dataset: urpc2021
+baseline_recipe: ultralytics/runs/detect/runs/train/baseline_exp_25-150/args.yaml
+baseline_checkpoint: ultralytics/runs/detect/runs/train/baseline_exp_25-150/weights/best.pt
+baseline_test_record: reports/paper_test_results/raw/urpc_exp150_seed42_recttrue.json
+model_a: yolo11n-uddca-srcf-p5p4-only.yaml
+model_b: configs/p5_reallocation/yolo11n-uddca-srcf-p3p4.yaml
+project: D:/yolo-ce/runs/p5_reallocation
+name_a: urpc2021_A_existing_seed42
+name_b: urpc2021_B_p3p4_seed42
+model_c: configs/p5_reallocation/yolo11n-uddca-srcf-p3p4-reg72.yaml
+name_c: urpc2021_C_p3p4_reg72_seed42

@@ -1,0 +1,44 @@
+{
+  "status": "completed",
+  "queue_pid": 301395,
+  "completed": [
+    "uddca_all_srcf_fps"
+  ],
+  "completed_tests": [
+    "uddca_all_srcf_fps"
+  ],
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_all_combo_torch201_20261104_133352",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_all_combo_queue_20261104_133352",
+  "scope": "Selected DUO full-backbone combinations",
+  "total": 1,
+  "failures": [],
+  "child_pid": 308906,
+  "current": {
+    "experiment": "uddca_all_srcf_fps",
+    "role": "uddca_all_srcf_fps",
+    "kind": "paper_test",
+    "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_all_combo_torch201_20261104_133352/uddca_all_srcf_fps",
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_all_combo_queue_20261104_133352/uddca_all_srcf_fps_paper_test_retry_20261105_012418.log"
+  },
+  "training_seed": 42,
+  "command": [
+    "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python",
+    "-B",
+    "-u",
+    "/root/autodl-tmp/underwater/yolo-ce/tools/evaluate_paper_test.py",
+    "--model",
+    "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_all_combo_torch201_20261104_133352/uddca_all_srcf_fps/weights/best.pt",
+    "--data",
+    "/root/autodl-tmp/underwater/yolo-ce/duo.yaml",
+    "--name",
+    "sota_duo_all_combo_torch201_uddca_all_srcf_fps_20261105_012418",
+    "--source-root",
+    "/root/autodl-tmp/underwater/yolo-ce",
+    "--device",
+    "0"
+  ],
+  "epochs_completed": 0,
+  "latest_epoch": null,
+  "returncode": 0,
+  "updated": "2026-11-05 04:40:07"
+}

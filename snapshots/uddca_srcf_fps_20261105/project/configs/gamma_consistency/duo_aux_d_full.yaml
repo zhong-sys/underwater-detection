@@ -1,0 +1,13 @@
+dataset: duo
+baseline_recipe: ultralytics/runs/detect/runs/train/baseline_exp_25-109/args.yaml
+baseline_checkpoint: ultralytics/runs/detect/runs/train/baseline_exp_25-109/weights/best.pt
+model: yolo11n-uddca-srcf-p5p4-only.yaml
+project: /root/autodl-tmp/underwater/yolo-ce/runs/gamma_aux_supervision
+name: duo_D_aux_full_seed42
+consistency_mode: dual_aux_full
+consistency_lambda: 0.1
+gamma_min: 0.8
+gamma_max: 1.25
+consistency_seed: 42
+consistency_cls: false
+consistency_box: false

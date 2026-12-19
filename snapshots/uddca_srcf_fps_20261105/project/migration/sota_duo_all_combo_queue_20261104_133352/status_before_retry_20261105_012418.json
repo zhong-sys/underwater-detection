@@ -1,0 +1,53 @@
+{
+  "status": "stopped_by_user",
+  "queue_pid": 277498,
+  "completed": [],
+  "completed_tests": [],
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_all_combo_torch201_20261104_133352",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_all_combo_queue_20261104_133352",
+  "scope": "DUO full-backbone UDDCA plus SRCF, without/with FPS",
+  "total": 2,
+  "failures": [],
+  "child_pid": 277599,
+  "current": {
+    "experiment": "uddca_all_srcf",
+    "role": "uddca_all_srcf",
+    "kind": "train",
+    "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_all_combo_torch201_20261104_133352/uddca_all_srcf",
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_all_combo_queue_20261104_133352/uddca_all_srcf_train.log"
+  },
+  "training_seed": 42,
+  "command": [
+    "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python",
+    "-B",
+    "-u",
+    "/root/autodl-tmp/underwater/yolo-ce/migration/duo_all_combo_entry.py",
+    "--model",
+    "uddca_all_srcf",
+    "--project",
+    "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_all_combo_torch201_20261104_133352",
+    "--mode",
+    "train"
+  ],
+  "epochs_completed": 1,
+  "latest_epoch": {
+    "epoch": "1",
+    "time": "54.2112",
+    "train/box_loss": "3.68215",
+    "train/cls_loss": "3.58768",
+    "train/dfl_loss": "2.7825",
+    "metrics/precision(B)": "0.87716",
+    "metrics/recall(B)": "0.09429",
+    "metrics/mAP50(B)": "0.0977",
+    "metrics/mAP50-95(B)": "0.05395",
+    "val/box_loss": "2.24074",
+    "val/cls_loss": "2.57887",
+    "val/dfl_loss": "1.95311",
+    "lr/pg0": "0.00332479",
+    "lr/pg1": "0.00332479",
+    "lr/pg2": "0.0700769"
+  },
+  "returncode": -15,
+  "updated": "2026-11-04 13:36:48",
+  "error": "RuntimeError('uddca_all_srcf train exited -15')"
+}

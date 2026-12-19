@@ -1,0 +1,55 @@
+{
+  "models": [
+    "uddca_all_srcf",
+    "uddca_all_srcf_fps"
+  ],
+  "uddca_layers": {
+    "uddca_all_srcf": [
+      2,
+      4,
+      6,
+      8
+    ],
+    "uddca_all_srcf_fps": [
+      2,
+      4,
+      6,
+      8
+    ]
+  },
+  "srcf_layers": {
+    "uddca_all_srcf": [
+      12
+    ],
+    "uddca_all_srcf_fps": [
+      12
+    ]
+  },
+  "fps": {
+    "enabled": true,
+    "variant": "v2",
+    "lambda": 0.1,
+    "min_score": 0.25,
+    "iou_thr": 0.1,
+    "safe_region_scale": 1.5,
+    "per_level_k": 32,
+    "per_class_k": 8,
+    "warmup_start": 10,
+    "warmup_end": 30
+  },
+  "reused_full_backbone_test": {
+    "P": 0.8435647731864747,
+    "R": 0.7923203509470484,
+    "AP50": 0.8630864689701552,
+    "mAP50_95": 0.6828786205346409
+  },
+  "training": "DUO; seed42; from YAML; pretrained=False; same original train_exp97 hyperparameters",
+  "order": [
+    "uddca_all_srcf",
+    "uddca_all_srcf_fps"
+  ],
+  "stopped": [
+    "remaining prior SRCF position experiments",
+    "pending URPC RT-DETR-L repair"
+  ]
+}

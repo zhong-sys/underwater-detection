@@ -1,0 +1,88 @@
+{
+  "name": "sota_urpc_torch201_yolo_ce_20261103_085925",
+  "dataset": "/root/autodl-tmp/underwater/yolo-ce/urpc2021_nonempty_balanced_811.yaml",
+  "resolved_test_split": "/root/autodl-tmp/underwater/datasets/urpc2021_nonempty_balanced_811/images/test",
+  "checkpoint": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459/yolo_ce/weights/best.pt",
+  "checkpoint_relative": "runs/sota_urpc_torch201_20261102_210459/yolo_ce/weights/best.pt",
+  "ultralytics_source": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/__init__.py",
+  "ultralytics_version": "8.4.57",
+  "images": 748,
+  "instances": 5424,
+  "gt_by_class": {
+    "0": 684,
+    "2": 1063,
+    "3": 1055,
+    "1": 2622
+  },
+  "best_epoch": 233,
+  "best_epoch_source": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459/yolo_ce/results.csv:metrics/mAP50-95(B)",
+  "best_val_map50_95_from_results_csv": 0.4837,
+  "trained_epochs": 300,
+  "training_seed": 42,
+  "training_args_yaml": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459/yolo_ce/args.yaml",
+  "training_results_csv": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459/yolo_ce/results.csv",
+  "precision": 0.8157415392093884,
+  "recall": 0.7675370979351234,
+  "AP50": 0.8334070958307422,
+  "AP75": 0.5432971706473955,
+  "AP90": 0.0426006796879517,
+  "mAP50_95": 0.4984343884515382,
+  "parameters": 2969061,
+  "parameters_m": 2.969061,
+  "parameters_eval_fused": 2962933,
+  "parameters_eval_fused_m": 2.962933,
+  "GFLOPs_640": 9.139588416,
+  "speed_ms_per_image": {
+    "preprocess": 0.11640706941246348,
+    "inference": 2.257342076795624,
+    "loss": 0.0005657709935769678,
+    "postprocess": 0.45583950465216355
+  },
+  "protocol": "split=test;imgsz=640;batch=16;conf=0.001;NMS_iou=0.70;max_det=300;rect=true;augment=false;half=false;seed=42;workers=0",
+  "per_class": [
+    {
+      "class_id": 0,
+      "class_name": "holothurian",
+      "gt_instances": 684,
+      "precision": 0.7799489009237205,
+      "recall": 0.6891892821477589,
+      "AP50": 0.7534756371878439,
+      "AP75": 0.45298347933801614,
+      "AP90": 0.023704601947281315,
+      "AP50_95": 0.43097430931812736
+    },
+    {
+      "class_id": 1,
+      "class_name": "echinus",
+      "gt_instances": 2622,
+      "precision": 0.853622738323353,
+      "recall": 0.8539282990083905,
+      "AP50": 0.9062139896576163,
+      "AP75": 0.5734393790785579,
+      "AP90": 0.03140772763696487,
+      "AP50_95": 0.5284573534998436
+    },
+    {
+      "class_id": 2,
+      "class_name": "scallop",
+      "gt_instances": 1063,
+      "precision": 0.8071035657612582,
+      "recall": 0.6966990570298415,
+      "AP50": 0.7841889733569888,
+      "AP75": 0.5316213998403135,
+      "AP90": 0.06103498162136668,
+      "AP50_95": 0.4856461514715968
+    },
+    {
+      "class_id": 3,
+      "class_name": "starfish",
+      "gt_instances": 1055,
+      "precision": 0.8222909518292217,
+      "recall": 0.8303317535545024,
+      "AP50": 0.8897497831205199,
+      "AP75": 0.6151444243326941,
+      "AP90": 0.054255407546193936,
+      "AP50_95": 0.5486597395165849
+    }
+  ]
+}

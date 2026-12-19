@@ -1,0 +1,63 @@
+{
+  "status": "completed_with_failures",
+  "queue_pid": 211888,
+  "completed": [
+    "yolov8n",
+    "yolov10n",
+    "yolo_ce",
+    "ducnet",
+    "feb_yolo",
+    "faster_rcnn"
+  ],
+  "completed_tests": [
+    "yolov8n",
+    "yolov10n",
+    "yolo_ce",
+    "ducnet",
+    "feb_yolo",
+    "faster_rcnn"
+  ],
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_urpc_queue_20261102_210459",
+  "scope": "URPC seven historical comparators",
+  "total": 7,
+  "failures": [
+    {
+      "model": "rtdetr_l",
+      "stage": "loader_benchmark",
+      "error": "RuntimeError('rtdetr_l loader_benchmark exited 1')",
+      "returncode": 1,
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_urpc_queue_20261102_210459/rtdetr_l_loader_benchmark_retry_20261103_085925.log"
+    }
+  ],
+  "child_pid": 253933,
+  "current": {
+    "experiment": "faster_rcnn",
+    "role": "faster_rcnn",
+    "kind": "test",
+    "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459/faster_rcnn",
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_urpc_queue_20261102_210459/faster_rcnn_test_retry_20261103_085925.log"
+  },
+  "training_seed": 42,
+  "command": [
+    "/root/autodl-tmp/underwater/envs/mmdet_torch201/bin/python",
+    "-B",
+    "-u",
+    "/root/autodl-tmp/underwater/yolo-ce/migration/sota_urpc_entry.py",
+    "--model",
+    "faster_rcnn",
+    "--project",
+    "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459",
+    "--mode",
+    "test",
+    "--checkpoint",
+    "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459/faster_rcnn/best_coco_bbox_mAP_epoch_17.pth",
+    "--workers",
+    "0"
+  ],
+  "epochs_completed": 0,
+  "latest_epoch": null,
+  "returncode": 0,
+  "updated": "2026-11-04 04:35:15",
+  "error": "RuntimeError('rtdetr_l loader_benchmark exited 1')"
+}

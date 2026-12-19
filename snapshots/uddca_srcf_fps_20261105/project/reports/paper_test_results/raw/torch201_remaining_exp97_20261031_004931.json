@@ -1,0 +1,88 @@
+{
+  "name": "torch201_remaining_exp97_20261031_004931",
+  "dataset": "/root/autodl-tmp/underwater/yolo-ce/duo.yaml",
+  "resolved_test_split": "/root/autodl-tmp/underwater/datasets/DUO_811/images/test",
+  "checkpoint": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931/exp97_duo_uddca/weights/best.pt",
+  "checkpoint_relative": "runs/strict_duo_torch201_remaining_20261031_004931/exp97_duo_uddca/weights/best.pt",
+  "ultralytics_source": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/__init__.py",
+  "ultralytics_version": "8.4.57",
+  "images": 778,
+  "instances": 7449,
+  "gt_by_class": {
+    "3": 1454,
+    "1": 5015,
+    "0": 788,
+    "2": 192
+  },
+  "best_epoch": 256,
+  "best_epoch_source": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931/exp97_duo_uddca/results.csv:metrics/mAP50-95(B)",
+  "best_val_map50_95_from_results_csv": 0.65824,
+  "trained_epochs": 300,
+  "training_seed": 42,
+  "training_args_yaml": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931/exp97_duo_uddca/args.yaml",
+  "training_results_csv": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931/exp97_duo_uddca/results.csv",
+  "precision": 0.8789429448493485,
+  "recall": 0.7541188166681236,
+  "AP50": 0.8548612050126888,
+  "AP75": 0.7542481265815206,
+  "AP90": 0.4196526665384559,
+  "mAP50_95": 0.6735473109166316,
+  "parameters": 2637206,
+  "parameters_m": 2.637206,
+  "parameters_eval_fused": 2629878,
+  "parameters_eval_fused_m": 2.629878,
+  "GFLOPs_640": 7.391897599999999,
+  "speed_ms_per_image": {
+    "preprocess": 0.12148886076282414,
+    "inference": 1.1649513688982298,
+    "loss": 0.000554077078260309,
+    "postprocess": 0.48040729830075046
+  },
+  "protocol": "split=test;imgsz=640;batch=16;conf=0.001;NMS_iou=0.70;max_det=300;rect=true;augment=false;half=false;seed=42;workers=0",
+  "per_class": [
+    {
+      "class_id": 0,
+      "class_name": "holothurian",
+      "gt_instances": 788,
+      "precision": 0.895885021496341,
+      "recall": 0.7360406091370558,
+      "AP50": 0.85278810375698,
+      "AP75": 0.7343147384655947,
+      "AP90": 0.3067269489373583,
+      "AP50_95": 0.6434228897857441
+    },
+    {
+      "class_id": 1,
+      "class_name": "echinus",
+      "gt_instances": 5015,
+      "precision": 0.9289937722159665,
+      "recall": 0.834824925714349,
+      "AP50": 0.9305346816101477,
+      "AP75": 0.8082566408054859,
+      "AP90": 0.6246805230157884,
+      "AP50_95": 0.7617489913005242
+    },
+    {
+      "class_id": 2,
+      "class_name": "scallop",
+      "gt_instances": 192,
+      "precision": 0.7737826266957967,
+      "recall": 0.578125,
+      "AP50": 0.6916072010691027,
+      "AP75": 0.589693861160743,
+      "AP90": 0.24800226895541067,
+      "AP50_95": 0.5185110864271658
+    },
+    {
+      "class_id": 3,
+      "class_name": "starfish",
+      "gt_instances": 1454,
+      "precision": 0.9171103589892899,
+      "recall": 0.8674847318210896,
+      "AP50": 0.9445148336145249,
+      "AP75": 0.8847272658942593,
+      "AP90": 0.49920092524526616,
+      "AP50_95": 0.7705062761530922
+    }
+  ]
+}

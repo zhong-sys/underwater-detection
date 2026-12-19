@@ -1,0 +1,23 @@
+{
+  "status": "passed",
+  "timestamp": "2026-10-30 02:05:47",
+  "python_executable": "/root/miniconda3/envs/ducnet/bin/python",
+  "torch": "1.13.1+cu117",
+  "torchvision": "0.14.1+cu117",
+  "numpy": "1.26.4",
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "ultralytics_source": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/__init__.py",
+  "ultralytics_version": "8.4.57",
+  "custom_modules": [
+    "CSP_UDDCAConv",
+    "SRCF",
+    "FPS"
+  ],
+  "changed_path_files": [
+    "duo_small_811.yaml",
+    "urpc2021_nonempty_811.yaml",
+    "urpc2021_nonempty_balanced_811.yaml",
+    "urpc2021_nonoverlap_duo_2021_811.yaml"
+  ],
+  "training_started": false
+}

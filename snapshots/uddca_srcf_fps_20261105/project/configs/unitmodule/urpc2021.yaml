@@ -1,0 +1,13 @@
+# A/B inherit the complete saved URPC2021 baseline recipe.
+dataset: urpc2021
+baseline_recipe: ultralytics/runs/detect/runs/train/baseline_exp_25-150/args.yaml
+baseline_checkpoint: ultralytics/runs/detect/runs/train/baseline_exp_25-150/weights/best.pt
+baseline_test_record: reports/paper_test_results/raw/urpc_exp150_seed42_recttrue.json
+model_a: yolo11n-uddca-srcf-p5p4-only.yaml
+model_b: configs/unitmodule/yolo11n-uddca-srcf-unitmodule.yaml
+project: runs/unitmodule_work3
+name_a: urpc2021_A_seed42
+name_b: urpc2021_B_seed42
+model_c: configs/unitmodule/yolo11n-uddca-srcf-unitmodule-quarter.yaml
+name_c: urpc2021_C_seed42
+official_commit: 039c015324930326b9ba19cf73b9ae884bea9193

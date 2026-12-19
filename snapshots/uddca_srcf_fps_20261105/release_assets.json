@@ -1,0 +1,24 @@
+{
+  "tag": "uddca-srcf-fps-autodl-20261105",
+  "assets": [
+    {
+      "name": "experiment-weights-50.zip",
+      "bytes": 686769036,
+      "sha256": "881a7c3c445386cf19b27abfa250633521fd24d4a1226d3a12949c3e74655580",
+      "download_url": "https://github.com/zhong-sys/underwater-detection/releases/download/uddca-srcf-fps-autodl-20261105/experiment-weights-50.zip"
+    },
+    {
+      "name": "selected-figures-14-scenes.zip",
+      "bytes": 166831612,
+      "sha256": "8cf1e015028dbc60a097a6d79c578bd0f0bd2ddf81fd802159182da0eec1053d",
+      "download_url": "https://github.com/zhong-sys/underwater-detection/releases/download/uddca-srcf-fps-autodl-20261105/selected-figures-14-scenes.zip"
+    },
+    {
+      "name": "training-console-logs.zip",
+      "bytes": 41953920,
+      "sha256": "03c7928935f87a04ab320b05224ede84cc859a581b45ac55c352457cc1c74a9e",
+      "download_url": "https://github.com/zhong-sys/underwater-detection/releases/download/uddca-srcf-fps-autodl-20261105/training-console-logs.zip"
+    }
+  ],
+  "datasets_included": false
+}

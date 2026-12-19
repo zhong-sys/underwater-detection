@@ -1,0 +1,24 @@
+{
+  "epoch": 298,
+  "max_epochs": 300,
+  "timestamp": "2026-10-30 08:52:23",
+  "metrics_finite": true,
+  "epoch_time_seconds": 35.53201627731323,
+  "losses": [
+    0.6760497689247131,
+    0.409956693649292,
+    0.8737909197807312
+  ],
+  "metrics": {
+    "metrics/precision(B)": 0.8547331240873799,
+    "metrics/recall(B)": 0.7503415561579468,
+    "metrics/mAP50(B)": 0.8462886126898769,
+    "metrics/mAP50-95(B)": 0.6422622110180817
+  },
+  "learning_rates": [
+    0.00023199999999999978,
+    0.00023199999999999978,
+    0.00023199999999999978
+  ],
+  "save_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_054159/duo_baseline_seed42"
+}

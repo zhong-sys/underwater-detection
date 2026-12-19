@@ -1,0 +1,46 @@
+{
+  "status": "completed",
+  "scope": "Selected DUO experiments only",
+  "queue_pid": 106956,
+  "child_pid": 119549,
+  "training_seed": 42,
+  "current": {
+    "experiment": "dca_srcf",
+    "role": "dca_srcf",
+    "kind": "paper_test",
+    "entry": "/root/autodl-tmp/underwater/yolo-ce/tools/evaluate_paper_test.py",
+    "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_dca_priority_20261101_033614/duo_dca_srcf",
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_dca_priority_20261101_033614/paper_test_expdca_srcf.log",
+    "eval_name": "torch201_dca_priority_expdca_srcf_20261101_033614"
+  },
+  "completed": [
+    "dca_only",
+    "dca_srcf"
+  ],
+  "completed_tests": [
+    {
+      "experiment": "dca_only",
+      "kind": "test"
+    },
+    {
+      "experiment": "dca_only",
+      "kind": "paper_test"
+    },
+    {
+      "experiment": "dca_srcf",
+      "kind": "test"
+    },
+    {
+      "experiment": "dca_srcf",
+      "kind": "paper_test"
+    }
+  ],
+  "total": 2,
+  "epochs_completed": 0,
+  "latest_epoch": null,
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_dca_priority_20261101_033614",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_dca_priority_20261101_033614",
+  "python_executable": "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python3.9",
+  "updated": "2026-11-01 08:36:04",
+  "returncode": 0
+}

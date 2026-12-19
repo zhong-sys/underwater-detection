@@ -1,0 +1,765 @@
+{
+  "collected_at": "2026-10-30 20:54:54",
+  "experiment": 97,
+  "current_csv": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_20261030_204439/exp97_duo_uddca/results.csv",
+  "current_completed_epochs": 11,
+  "precision_note": "Equality means identical numeric values at saved CSV precision, not internal tensor bitwise equality.",
+  "excluded": [
+    "epoch",
+    "time"
+  ],
+  "comparisons": {
+    "previous_AutoDL": {
+      "reference_csv": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_105843/duo_uddca_only_seed42/results.csv",
+      "reference_epochs": 292,
+      "compared_epochs": 11,
+      "compared_fields": [
+        "lr/pg0",
+        "lr/pg1",
+        "lr/pg2",
+        "metrics/mAP50(B)",
+        "metrics/mAP50-95(B)",
+        "metrics/precision(B)",
+        "metrics/recall(B)",
+        "train/box_loss",
+        "train/cls_loss",
+        "train/dfl_loss",
+        "val/box_loss",
+        "val/cls_loss",
+        "val/dfl_loss"
+      ],
+      "identical_epochs": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "different_epochs": 0,
+      "first_difference": null,
+      "max_absolute_delta": {
+        "lr/pg0": 0.0,
+        "lr/pg1": 0.0,
+        "lr/pg2": 0.0,
+        "metrics/mAP50(B)": 0.0,
+        "metrics/mAP50-95(B)": 0.0,
+        "metrics/precision(B)": 0.0,
+        "metrics/recall(B)": 0.0,
+        "train/box_loss": 0.0,
+        "train/cls_loss": 0.0,
+        "train/dfl_loss": 0.0,
+        "val/box_loss": 0.0,
+        "val/cls_loss": 0.0,
+        "val/dfl_loss": 0.0
+      },
+      "learning_rates_identical_all_epochs": true,
+      "per_epoch_differences": []
+    },
+    "original_Windows": {
+      "reference_csv": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-97/results.csv",
+      "reference_epochs": 262,
+      "compared_epochs": 11,
+      "compared_fields": [
+        "lr/pg0",
+        "lr/pg1",
+        "lr/pg2",
+        "metrics/mAP50(B)",
+        "metrics/mAP50-95(B)",
+        "metrics/precision(B)",
+        "metrics/recall(B)",
+        "train/box_loss",
+        "train/cls_loss",
+        "train/dfl_loss",
+        "val/box_loss",
+        "val/cls_loss",
+        "val/dfl_loss"
+      ],
+      "identical_epochs": [],
+      "different_epochs": 11,
+      "first_difference": {
+        "epoch": 1,
+        "changed_fields": {
+          "metrics/mAP50(B)": {
+            "current": 0.07957,
+            "reference": 0.07961,
+            "delta": -3.999999999999837e-05
+          },
+          "metrics/mAP50-95(B)": {
+            "current": 0.0416,
+            "reference": 0.04127,
+            "delta": 0.00032999999999999696
+          },
+          "metrics/precision(B)": {
+            "current": 0.6197,
+            "reference": 0.12174,
+            "delta": 0.49796
+          },
+          "metrics/recall(B)": {
+            "current": 0.08373,
+            "reference": 0.07978,
+            "delta": 0.003949999999999995
+          },
+          "train/box_loss": {
+            "current": 3.82153,
+            "reference": 3.89908,
+            "delta": -0.07755000000000001
+          },
+          "train/cls_loss": {
+            "current": 3.65396,
+            "reference": 3.70522,
+            "delta": -0.05126000000000008
+          },
+          "train/dfl_loss": {
+            "current": 2.91764,
+            "reference": 2.96505,
+            "delta": -0.047410000000000174
+          },
+          "val/box_loss": {
+            "current": 2.34001,
+            "reference": 2.48337,
+            "delta": -0.14335999999999993
+          },
+          "val/cls_loss": {
+            "current": 2.6963,
+            "reference": 2.78257,
+            "delta": -0.08627000000000029
+          },
+          "val/dfl_loss": {
+            "current": 2.0882,
+            "reference": 2.15816,
+            "delta": -0.06996000000000002
+          }
+        }
+      },
+      "max_absolute_delta": {
+        "lr/pg0": 0.0,
+        "lr/pg1": 0.0,
+        "lr/pg2": 0.0,
+        "metrics/mAP50(B)": 0.028939999999999966,
+        "metrics/mAP50-95(B)": 0.014520000000000033,
+        "metrics/precision(B)": 0.49796,
+        "metrics/recall(B)": 0.025660000000000016,
+        "train/box_loss": 0.07755000000000001,
+        "train/cls_loss": 0.05126000000000008,
+        "train/dfl_loss": 0.047410000000000174,
+        "val/box_loss": 0.14335999999999993,
+        "val/cls_loss": 0.08627000000000029,
+        "val/dfl_loss": 0.06996000000000002
+      },
+      "learning_rates_identical_all_epochs": true,
+      "per_epoch_differences": [
+        {
+          "epoch": 1,
+          "changed_fields": {
+            "metrics/mAP50(B)": {
+              "current": 0.07957,
+              "reference": 0.07961,
+              "delta": -3.999999999999837e-05
+            },
+            "metrics/mAP50-95(B)": {
+              "current": 0.0416,
+              "reference": 0.04127,
+              "delta": 0.00032999999999999696
+            },
+            "metrics/precision(B)": {
+              "current": 0.6197,
+              "reference": 0.12174,
+              "delta": 0.49796
+            },
+            "metrics/recall(B)": {
+              "current": 0.08373,
+              "reference": 0.07978,
+              "delta": 0.003949999999999995
+            },
+            "train/box_loss": {
+              "current": 3.82153,
+              "reference": 3.89908,
+              "delta": -0.07755000000000001
+            },
+            "train/cls_loss": {
+              "current": 3.65396,
+              "reference": 3.70522,
+              "delta": -0.05126000000000008
+            },
+            "train/dfl_loss": {
+              "current": 2.91764,
+              "reference": 2.96505,
+              "delta": -0.047410000000000174
+            },
+            "val/box_loss": {
+              "current": 2.34001,
+              "reference": 2.48337,
+              "delta": -0.14335999999999993
+            },
+            "val/cls_loss": {
+              "current": 2.6963,
+              "reference": 2.78257,
+              "delta": -0.08627000000000029
+            },
+            "val/dfl_loss": {
+              "current": 2.0882,
+              "reference": 2.15816,
+              "delta": -0.06996000000000002
+            }
+          }
+        },
+        {
+          "epoch": 2,
+          "changed_fields": {
+            "metrics/mAP50(B)": {
+              "current": 0.15203,
+              "reference": 0.15933,
+              "delta": -0.007300000000000001
+            },
+            "metrics/mAP50-95(B)": {
+              "current": 0.09036,
+              "reference": 0.09546,
+              "delta": -0.005100000000000007
+            },
+            "metrics/precision(B)": {
+              "current": 0.67398,
+              "reference": 0.67866,
+              "delta": -0.0046800000000000175
+            },
+            "metrics/recall(B)": {
+              "current": 0.12914,
+              "reference": 0.13285,
+              "delta": -0.003709999999999991
+            },
+            "train/box_loss": {
+              "current": 2.20256,
+              "reference": 2.22538,
+              "delta": -0.02281999999999984
+            },
+            "train/cls_loss": {
+              "current": 2.27609,
+              "reference": 2.29101,
+              "delta": -0.014920000000000044
+            },
+            "train/dfl_loss": {
+              "current": 1.77544,
+              "reference": 1.78747,
+              "delta": -0.012029999999999985
+            },
+            "val/box_loss": {
+              "current": 1.78229,
+              "reference": 1.72207,
+              "delta": 0.06021999999999994
+            },
+            "val/cls_loss": {
+              "current": 1.90556,
+              "reference": 1.85006,
+              "delta": 0.05549999999999988
+            },
+            "val/dfl_loss": {
+              "current": 1.55052,
+              "reference": 1.52583,
+              "delta": 0.02468999999999988
+            }
+          }
+        },
+        {
+          "epoch": 3,
+          "changed_fields": {
+            "metrics/mAP50(B)": {
+              "current": 0.2282,
+              "reference": 0.22238,
+              "delta": 0.005819999999999992
+            },
+            "metrics/mAP50-95(B)": {
+              "current": 0.13067,
+              "reference": 0.1255,
+              "delta": 0.005170000000000008
+            },
+            "metrics/precision(B)": {
+              "current": 0.54993,
+              "reference": 0.29884,
+              "delta": 0.25109000000000004
+            },
+            "metrics/recall(B)": {
+              "current": 0.2035,
+              "reference": 0.20433,
+              "delta": -0.0008300000000000252
+            },
+            "train/box_loss": {
+              "current": 1.86644,
+              "reference": 1.86351,
+              "delta": 0.002930000000000099
+            },
+            "train/cls_loss": {
+              "current": 1.87445,
+              "reference": 1.86836,
+              "delta": 0.006089999999999929
+            },
+            "train/dfl_loss": {
+              "current": 1.49503,
+              "reference": 1.49393,
+              "delta": 0.001100000000000101
+            },
+            "val/box_loss": {
+              "current": 1.57536,
+              "reference": 1.65156,
+              "delta": -0.07619999999999982
+            },
+            "val/cls_loss": {
+              "current": 1.61563,
+              "reference": 1.66154,
+              "delta": -0.04591000000000012
+            },
+            "val/dfl_loss": {
+              "current": 1.40347,
+              "reference": 1.43278,
+              "delta": -0.029309999999999947
+            }
+          }
+        },
+        {
+          "epoch": 4,
+          "changed_fields": {
+            "metrics/mAP50(B)": {
+              "current": 0.30876,
+              "reference": 0.32178,
+              "delta": -0.013020000000000032
+            },
+            "metrics/mAP50-95(B)": {
+              "current": 0.17351,
+              "reference": 0.18602,
+              "delta": -0.012509999999999993
+            },
+            "metrics/precision(B)": {
+              "current": 0.62328,
+              "reference": 0.85722,
+              "delta": -0.23394000000000004
+            },
+            "metrics/recall(B)": {
+              "current": 0.27732,
+              "reference": 0.26906,
+              "delta": 0.00825999999999999
+            },
+            "train/box_loss": {
+              "current": 1.68072,
+              "reference": 1.68242,
+              "delta": -0.0017000000000000348
+            },
+            "train/cls_loss": {
+              "current": 1.62125,
+              "reference": 1.62629,
+              "delta": -0.005039999999999933
+            },
+            "train/dfl_loss": {
+              "current": 1.39253,
+              "reference": 1.39074,
+              "delta": 0.0017899999999999583
+            },
+            "val/box_loss": {
+              "current": 1.48036,
+              "reference": 1.41811,
+              "delta": 0.062249999999999917
+            },
+            "val/cls_loss": {
+              "current": 1.39267,
+              "reference": 1.33307,
+              "delta": 0.0596000000000001
+            },
+            "val/dfl_loss": {
+              "current": 1.33421,
+              "reference": 1.30372,
+              "delta": 0.030489999999999906
+            }
+          }
+        },
+        {
+          "epoch": 5,
+          "changed_fields": {
+            "metrics/mAP50(B)": {
+              "current": 0.34664,
+              "reference": 0.35929,
+              "delta": -0.012649999999999995
+            },
+            "metrics/mAP50-95(B)": {
+              "current": 0.20289,
+              "reference": 0.21524,
+              "delta": -0.01235
+            },
+            "metrics/precision(B)": {
+              "current": 0.43202,
+              "reference": 0.4539,
+              "delta": -0.02188000000000001
+            },
+            "metrics/recall(B)": {
+              "current": 0.33619,
+              "reference": 0.3469,
+              "delta": -0.010709999999999997
+            },
+            "train/box_loss": {
+              "current": 1.54641,
+              "reference": 1.54382,
+              "delta": 0.0025900000000000922
+            },
+            "train/cls_loss": {
+              "current": 1.40813,
+              "reference": 1.40921,
+              "delta": -0.0010799999999999699
+            },
+            "train/dfl_loss": {
+              "current": 1.30852,
+              "reference": 1.30545,
+              "delta": 0.003069999999999906
+            },
+            "val/box_loss": {
+              "current": 1.39504,
+              "reference": 1.32618,
+              "delta": 0.06886000000000014
+            },
+            "val/cls_loss": {
+              "current": 1.24181,
+              "reference": 1.19901,
+              "delta": 0.04280000000000017
+            },
+            "val/dfl_loss": {
+              "current": 1.30212,
+              "reference": 1.25387,
+              "delta": 0.048249999999999904
+            }
+          }
+        },
+        {
+          "epoch": 6,
+          "changed_fields": {
+            "metrics/mAP50(B)": {
+              "current": 0.43235,
+              "reference": 0.4315,
+              "delta": 0.0008500000000000174
+            },
+            "metrics/mAP50-95(B)": {
+              "current": 0.25347,
+              "reference": 0.25327,
+              "delta": 0.00019999999999997797
+            },
+            "metrics/precision(B)": {
+              "current": 0.48717,
+              "reference": 0.51586,
+              "delta": -0.028689999999999993
+            },
+            "metrics/recall(B)": {
+              "current": 0.42782,
+              "reference": 0.40529,
+              "delta": 0.022529999999999994
+            },
+            "train/box_loss": {
+              "current": 1.45393,
+              "reference": 1.4517,
+              "delta": 0.0022299999999999542
+            },
+            "train/cls_loss": {
+              "current": 1.27503,
+              "reference": 1.27558,
+              "delta": -0.0005499999999998284
+            },
+            "train/dfl_loss": {
+              "current": 1.24828,
+              "reference": 1.24597,
+              "delta": 0.0023100000000000342
+            },
+            "val/box_loss": {
+              "current": 1.31757,
+              "reference": 1.31257,
+              "delta": 0.004999999999999893
+            },
+            "val/cls_loss": {
+              "current": 1.10386,
+              "reference": 1.09554,
+              "delta": 0.008320000000000105
+            },
+            "val/dfl_loss": {
+              "current": 1.22511,
+              "reference": 1.223,
+              "delta": 0.0021099999999998342
+            }
+          }
+        },
+        {
+          "epoch": 7,
+          "changed_fields": {
+            "metrics/mAP50(B)": {
+              "current": 0.4479,
+              "reference": 0.44269,
+              "delta": 0.005210000000000048
+            },
+            "metrics/mAP50-95(B)": {
+              "current": 0.26658,
+              "reference": 0.27047,
+              "delta": -0.0038900000000000046
+            },
+            "metrics/precision(B)": {
+              "current": 0.50384,
+              "reference": 0.49505,
+              "delta": 0.008789999999999965
+            },
+            "metrics/recall(B)": {
+              "current": 0.44222,
+              "reference": 0.4414,
+              "delta": 0.0008199999999999874
+            },
+            "train/box_loss": {
+              "current": 1.39486,
+              "reference": 1.39671,
+              "delta": -0.0018499999999999073
+            },
+            "train/cls_loss": {
+              "current": 1.20042,
+              "reference": 1.20331,
+              "delta": -0.002890000000000059
+            },
+            "train/dfl_loss": {
+              "current": 1.2296,
+              "reference": 1.22914,
+              "delta": 0.000460000000000127
+            },
+            "val/box_loss": {
+              "current": 1.30464,
+              "reference": 1.25034,
+              "delta": 0.054300000000000015
+            },
+            "val/cls_loss": {
+              "current": 1.11345,
+              "reference": 1.06836,
+              "delta": 0.045090000000000074
+            },
+            "val/dfl_loss": {
+              "current": 1.23366,
+              "reference": 1.20256,
+              "delta": 0.031099999999999905
+            }
+          }
+        },
+        {
+          "epoch": 8,
+          "changed_fields": {
+            "metrics/mAP50(B)": {
+              "current": 0.47477,
+              "reference": 0.47583,
+              "delta": -0.0010599999999999499
+            },
+            "metrics/mAP50-95(B)": {
+              "current": 0.29188,
+              "reference": 0.29362,
+              "delta": -0.0017400000000000193
+            },
+            "metrics/precision(B)": {
+              "current": 0.51141,
+              "reference": 0.52498,
+              "delta": -0.013569999999999971
+            },
+            "metrics/recall(B)": {
+              "current": 0.48271,
+              "reference": 0.47505,
+              "delta": 0.00766
+            },
+            "train/box_loss": {
+              "current": 1.342,
+              "reference": 1.34154,
+              "delta": 0.000460000000000127
+            },
+            "train/cls_loss": {
+              "current": 1.12269,
+              "reference": 1.12672,
+              "delta": -0.004029999999999978
+            },
+            "train/dfl_loss": {
+              "current": 1.1923,
+              "reference": 1.19301,
+              "delta": -0.0007099999999999884
+            },
+            "val/box_loss": {
+              "current": 1.19786,
+              "reference": 1.17013,
+              "delta": 0.027730000000000032
+            },
+            "val/cls_loss": {
+              "current": 1.00775,
+              "reference": 1.01104,
+              "delta": -0.003290000000000015
+            },
+            "val/dfl_loss": {
+              "current": 1.16233,
+              "reference": 1.1557,
+              "delta": 0.006630000000000136
+            }
+          }
+        },
+        {
+          "epoch": 9,
+          "changed_fields": {
+            "metrics/mAP50(B)": {
+              "current": 0.49047,
+              "reference": 0.48797,
+              "delta": 0.0025000000000000022
+            },
+            "metrics/mAP50-95(B)": {
+              "current": 0.31207,
+              "reference": 0.30554,
+              "delta": 0.006530000000000036
+            },
+            "metrics/precision(B)": {
+              "current": 0.49877,
+              "reference": 0.52585,
+              "delta": -0.02708000000000005
+            },
+            "metrics/recall(B)": {
+              "current": 0.49542,
+              "reference": 0.46976,
+              "delta": 0.025660000000000016
+            },
+            "train/box_loss": {
+              "current": 1.30354,
+              "reference": 1.30543,
+              "delta": -0.0018900000000001693
+            },
+            "train/cls_loss": {
+              "current": 1.08302,
+              "reference": 1.08581,
+              "delta": -0.002789999999999848
+            },
+            "train/dfl_loss": {
+              "current": 1.17272,
+              "reference": 1.17486,
+              "delta": -0.0021400000000000308
+            },
+            "val/box_loss": {
+              "current": 1.12135,
+              "reference": 1.13731,
+              "delta": -0.015959999999999974
+            },
+            "val/cls_loss": {
+              "current": 0.92636,
+              "reference": 0.95583,
+              "delta": -0.029469999999999996
+            },
+            "val/dfl_loss": {
+              "current": 1.1333,
+              "reference": 1.13498,
+              "delta": -0.0016800000000001258
+            }
+          }
+        },
+        {
+          "epoch": 10,
+          "changed_fields": {
+            "metrics/mAP50(B)": {
+              "current": 0.5335,
+              "reference": 0.50456,
+              "delta": 0.028939999999999966
+            },
+            "metrics/mAP50-95(B)": {
+              "current": 0.33549,
+              "reference": 0.32097,
+              "delta": 0.014520000000000033
+            },
+            "metrics/precision(B)": {
+              "current": 0.5735,
+              "reference": 0.53492,
+              "delta": 0.03858000000000006
+            },
+            "metrics/recall(B)": {
+              "current": 0.51019,
+              "reference": 0.48459,
+              "delta": 0.02560000000000001
+            },
+            "train/box_loss": {
+              "current": 1.27775,
+              "reference": 1.27846,
+              "delta": -0.0007099999999999884
+            },
+            "train/cls_loss": {
+              "current": 1.04401,
+              "reference": 1.05031,
+              "delta": -0.006299999999999972
+            },
+            "train/dfl_loss": {
+              "current": 1.15896,
+              "reference": 1.15982,
+              "delta": -0.0008600000000000829
+            },
+            "val/box_loss": {
+              "current": 1.11035,
+              "reference": 1.10793,
+              "delta": 0.0024199999999998667
+            },
+            "val/cls_loss": {
+              "current": 0.91819,
+              "reference": 0.92735,
+              "delta": -0.009160000000000057
+            },
+            "val/dfl_loss": {
+              "current": 1.12906,
+              "reference": 1.12526,
+              "delta": 0.0038000000000000256
+            }
+          }
+        },
+        {
+          "epoch": 11,
+          "changed_fields": {
+            "metrics/mAP50(B)": {
+              "current": 0.55769,
+              "reference": 0.54777,
+              "delta": 0.00992000000000004
+            },
+            "metrics/mAP50-95(B)": {
+              "current": 0.35409,
+              "reference": 0.34771,
+              "delta": 0.006379999999999997
+            },
+            "metrics/precision(B)": {
+              "current": 0.58215,
+              "reference": 0.6116,
+              "delta": -0.029450000000000087
+            },
+            "metrics/recall(B)": {
+              "current": 0.54164,
+              "reference": 0.52034,
+              "delta": 0.021299999999999986
+            },
+            "train/box_loss": {
+              "current": 1.24623,
+              "reference": 1.24772,
+              "delta": -0.0014899999999999913
+            },
+            "train/cls_loss": {
+              "current": 1.0036,
+              "reference": 1.00869,
+              "delta": -0.005090000000000039
+            },
+            "train/dfl_loss": {
+              "current": 1.14158,
+              "reference": 1.1419,
+              "delta": -0.00031999999999987594
+            },
+            "val/box_loss": {
+              "current": 1.08489,
+              "reference": 1.08727,
+              "delta": -0.0023800000000000487
+            },
+            "val/cls_loss": {
+              "current": 0.8663,
+              "reference": 0.88689,
+              "delta": -0.020589999999999997
+            },
+            "val/dfl_loss": {
+              "current": 1.11542,
+              "reference": 1.11361,
+              "delta": 0.0018100000000000893
+            }
+          }
+        }
+      ]
+    }
+  }
+}

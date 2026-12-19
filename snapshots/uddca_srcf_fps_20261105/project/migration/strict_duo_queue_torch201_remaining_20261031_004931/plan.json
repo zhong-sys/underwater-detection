@@ -1,0 +1,97 @@
+{
+  "created": "20261031_004931",
+  "scope": "Selected DUO experiments only",
+  "runs": [
+    {
+      "experiment": 92,
+      "role": "baseline",
+      "kind": "train",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/train_exp92_20261031_004931.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931/exp92_duo_baseline",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_remaining_20261031_004931/exp92.log"
+    },
+    {
+      "experiment": 97,
+      "role": "uddca",
+      "kind": "train",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/train_exp97_20261031_004931.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931/exp97_duo_uddca",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_remaining_20261031_004931/exp97.log"
+    },
+    {
+      "experiment": 126,
+      "role": "fps",
+      "kind": "train",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/train_exp126_20261031_004931.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931/exp126_duo_fps",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_remaining_20261031_004931/exp126.log"
+    }
+  ],
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931",
+  "queue_pid": 50579,
+  "single_gpu": true,
+  "python_executable": "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python3.9",
+  "environment_audit": "migration/env_torch201_preflight.json",
+  "initialization": "from YAML; pretrained=False; resume=False",
+  "test_reference_mAP50_95": {
+    "92": 0.6592955968446941,
+    "97": 0.6813057970888162,
+    "109": 0.6865680267211569,
+    "126": 0.6876409365663464
+  },
+  "selection": "original validation-based best.pt; no test-based tuning",
+  "tests": [
+    {
+      "experiment": 92,
+      "role": "baseline",
+      "kind": "test",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/test_exp92.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931/exp92_duo_baseline",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_remaining_20261031_004931/test_exp92.log"
+    },
+    {
+      "experiment": 97,
+      "role": "uddca",
+      "kind": "test",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/test_exp97.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931/exp97_duo_uddca",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_remaining_20261031_004931/test_exp97.log"
+    },
+    {
+      "experiment": 126,
+      "role": "fps",
+      "kind": "test",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/test_exp126.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931/exp126_duo_fps",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_remaining_20261031_004931/test_exp126.log"
+    },
+    {
+      "experiment": 92,
+      "role": "baseline",
+      "kind": "paper_test",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/tools/evaluate_paper_test.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931/exp92_duo_baseline",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_remaining_20261031_004931/paper_test_exp92.log",
+      "eval_name": "torch201_remaining_exp92_20261031_004931"
+    },
+    {
+      "experiment": 97,
+      "role": "uddca",
+      "kind": "paper_test",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/tools/evaluate_paper_test.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931/exp97_duo_uddca",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_remaining_20261031_004931/paper_test_exp97.log",
+      "eval_name": "torch201_remaining_exp97_20261031_004931"
+    },
+    {
+      "experiment": 126,
+      "role": "fps",
+      "kind": "paper_test",
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/tools/evaluate_paper_test.py",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931/exp126_duo_fps",
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_remaining_20261031_004931/paper_test_exp126.log",
+      "eval_name": "torch201_remaining_exp126_20261031_004931"
+    }
+  ],
+  "order": "each selected training run followed by its test evaluations"
+}

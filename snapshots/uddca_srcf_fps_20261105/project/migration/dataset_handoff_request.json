@@ -1,0 +1,9 @@
+{
+  "old_parent_pid": 10924,
+  "plan": "/root/autodl-tmp/underwater/yolo-ce/migration/retrain_plan_20261030_105843.json",
+  "preserve_current_child": 16651,
+  "expected_completed": [
+    "exp92",
+    "exp109"
+  ]
+}

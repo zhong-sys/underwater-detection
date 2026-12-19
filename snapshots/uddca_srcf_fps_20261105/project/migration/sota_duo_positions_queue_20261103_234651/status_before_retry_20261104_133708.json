@@ -1,0 +1,45 @@
+{
+  "status": "stopped_by_user",
+  "queue_pid": 244914,
+  "completed": [
+    "uddca_p3p4",
+    "uddca_p4p5",
+    "uddca_all"
+  ],
+  "completed_tests": [
+    "uddca_p3p4",
+    "uddca_p4p5",
+    "uddca_all"
+  ],
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_positions_torch201_20261103_234651",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_positions_queue_20261103_234651",
+  "scope": "DUO five position controls; FPS disabled",
+  "total": 5,
+  "failures": [],
+  "updated": "2026-11-04 13:30:58",
+  "child_pid": 275634,
+  "current": {
+    "experiment": "srcf_p4p3",
+    "role": "srcf_p4p3",
+    "kind": "train",
+    "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_positions_torch201_20261103_234651/srcf_p4p3",
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_positions_queue_20261103_234651/srcf_p4p3_train.log"
+  },
+  "training_seed": 42,
+  "command": [
+    "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python",
+    "-B",
+    "-u",
+    "/root/autodl-tmp/underwater/yolo-ce/migration/duo_position_entry.py",
+    "--model",
+    "srcf_p4p3",
+    "--project",
+    "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_positions_torch201_20261103_234651",
+    "--mode",
+    "train"
+  ],
+  "epochs_completed": 0,
+  "latest_epoch": null,
+  "returncode": -15,
+  "error": "RuntimeError('srcf_p4p3 train exited -15')"
+}

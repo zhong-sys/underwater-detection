@@ -1,0 +1,63 @@
+{
+  "requested_at": "2026-10-30 19:32:01",
+  "reason": "User requested stop of further experiments",
+  "queue_status": {
+    "status": "running",
+    "timestamp": "2026-10-30 19:31:19",
+    "plan": "/root/autodl-tmp/underwater/yolo-ce/migration/retrain_plan_20261030_105843.json",
+    "project": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_105843",
+    "current": {
+      "experiment": "exp152",
+      "dataset": "urpc",
+      "role": "baseline",
+      "source_args": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-152/args.yaml",
+      "recipe": "/root/autodl-tmp/underwater/yolo-ce/migration/retrain_recipes/20261030_105843/exp152.json",
+      "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_105843/urpc_baseline_seed42",
+      "kind": "train",
+      "task_id": "train_urpc_exp152"
+    },
+    "child_pid": 34874,
+    "log": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_105843/train_urpc_exp152.log",
+    "completed": [
+      "parity_duo_exp97",
+      "train_duo_exp97",
+      "train_duo_exp126",
+      "test_duo_exp92",
+      "test_duo_exp97",
+      "test_duo_exp109",
+      "test_duo_exp126",
+      "parity_urpc_exp149"
+    ],
+    "total": 16,
+    "latest_epoch": {
+      "epoch": 53,
+      "max_epochs": 300,
+      "timestamp": "2026-10-30 19:31:08",
+      "metrics_finite": true,
+      "epoch_time_seconds": 37.04486274719238,
+      "losses": [
+        1.533006191253662,
+        1.0719335079193115,
+        1.1913360357284546
+      ],
+      "metrics": {
+        "metrics/precision(B)": 0.77303,
+        "metrics/recall(B)": 0.68569,
+        "metrics/mAP50(B)": 0.74712,
+        "metrics/mAP50-95(B)": 0.41687,
+        "val/box_loss": 1.50237,
+        "val/cls_loss": 1.00171,
+        "val/dfl_loss": 1.20928
+      },
+      "learning_rates": [
+        0.008284,
+        0.008284,
+        0.008284
+      ],
+      "save_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_105843/urpc_baseline_seed42"
+    },
+    "returncode": null,
+    "kind": "train",
+    "training_experiments_total": 8
+  }
+}

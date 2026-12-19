@@ -1,0 +1,44 @@
+{
+  "status": "failed",
+  "queue_pid": 165683,
+  "completed": [
+    "yolov8n",
+    "yolov10n",
+    "yolo_ce"
+  ],
+  "completed_tests": [
+    "yolov8n",
+    "yolov10n",
+    "yolo_ce"
+  ],
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_torch201_20261101_100348",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_queue_20261101_100348",
+  "scope": "DUO seven historical comparators",
+  "total": 7,
+  "child_pid": 165762,
+  "current": {
+    "experiment": "ducnet",
+    "role": "ducnet",
+    "kind": "train",
+    "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_torch201_20261101_100348/ducnet",
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_queue_20261101_100348/ducnet_train_retry_20261102_082257.log"
+  },
+  "training_seed": 42,
+  "command": [
+    "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python",
+    "-B",
+    "-u",
+    "/root/autodl-tmp/underwater/yolo-ce/migration/sota_entry.py",
+    "--model",
+    "ducnet",
+    "--project",
+    "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_torch201_20261101_100348",
+    "--mode",
+    "train"
+  ],
+  "epochs_completed": 0,
+  "latest_epoch": null,
+  "returncode": -15,
+  "updated": "2026-11-02 08:24:42",
+  "error": "RuntimeError('ducnet train exited -15')"
+}

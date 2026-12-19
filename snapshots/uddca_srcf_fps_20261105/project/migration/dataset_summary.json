@@ -1,0 +1,56 @@
+{
+  "DUO_811": {
+    "source": "D:\\duo\\DUO_811",
+    "splits": {
+      "train": {
+        "images": 6226,
+        "labels": 6226,
+        "missing_labels": []
+      },
+      "val": {
+        "images": 778,
+        "labels": 778,
+        "missing_labels": []
+      },
+      "test": {
+        "images": 778,
+        "labels": 778,
+        "missing_labels": []
+      }
+    },
+    "excluded_cache_files": [
+      "labels\\test.cache",
+      "labels\\train.cache",
+      "labels\\val.cache"
+    ],
+    "packed_files": 15564,
+    "uncompressed_bytes": 3135139831
+  },
+  "urpc2021_nonempty_balanced_811": {
+    "source": "D:\\yolo-ce\\datasets\\urpc2021_nonempty_balanced_811",
+    "splits": {
+      "train": {
+        "images": 5982,
+        "labels": 5982,
+        "missing_labels": []
+      },
+      "val": {
+        "images": 748,
+        "labels": 748,
+        "missing_labels": []
+      },
+      "test": {
+        "images": 748,
+        "labels": 748,
+        "missing_labels": []
+      }
+    },
+    "excluded_cache_files": [
+      "labels\\test.cache",
+      "labels\\train.cache",
+      "labels\\val.cache"
+    ],
+    "packed_files": 14961,
+    "uncompressed_bytes": 2329013129
+  }
+}

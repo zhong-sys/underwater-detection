@@ -1,0 +1,54 @@
+{
+  "status": "completed",
+  "scope": "Selected DUO experiments only",
+  "queue_pid": 50579,
+  "child_pid": 68483,
+  "current": {
+    "experiment": 126,
+    "role": "fps",
+    "kind": "paper_test",
+    "entry": "/root/autodl-tmp/underwater/yolo-ce/tools/evaluate_paper_test.py",
+    "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931/exp126_duo_fps",
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_remaining_20261031_004931/paper_test_exp126.log",
+    "eval_name": "torch201_remaining_exp126_20261031_004931"
+  },
+  "completed": [
+    92,
+    97,
+    126
+  ],
+  "completed_tests": [
+    {
+      "experiment": 92,
+      "kind": "test"
+    },
+    {
+      "experiment": 92,
+      "kind": "paper_test"
+    },
+    {
+      "experiment": 97,
+      "kind": "test"
+    },
+    {
+      "experiment": 97,
+      "kind": "paper_test"
+    },
+    {
+      "experiment": 126,
+      "kind": "test"
+    },
+    {
+      "experiment": 126,
+      "kind": "paper_test"
+    }
+  ],
+  "total": 3,
+  "epochs_completed": 0,
+  "latest_epoch": null,
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_remaining_20261031_004931",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_remaining_20261031_004931",
+  "python_executable": "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python3.9",
+  "updated": "2026-10-31 09:11:48",
+  "returncode": 0
+}

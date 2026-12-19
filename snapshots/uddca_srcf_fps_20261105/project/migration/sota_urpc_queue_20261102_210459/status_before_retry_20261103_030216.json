@@ -1,0 +1,37 @@
+{
+  "status": "stopped_by_user",
+  "queue_pid": 191706,
+  "completed": [],
+  "completed_tests": [],
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_urpc_queue_20261102_210459",
+  "scope": "URPC seven historical comparators",
+  "total": 7,
+  "failures": [],
+  "updated": "2026-11-03 00:47:46",
+  "child_pid": 197952,
+  "current": {
+    "experiment": "yolov8n",
+    "role": "yolov8n",
+    "kind": "train",
+    "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459/yolov8n",
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_urpc_queue_20261102_210459/yolov8n_train.log"
+  },
+  "training_seed": 42,
+  "command": [
+    "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python",
+    "-B",
+    "-u",
+    "/root/autodl-tmp/underwater/yolo-ce/migration/sota_urpc_entry.py",
+    "--model",
+    "yolov8n",
+    "--project",
+    "/root/autodl-tmp/underwater/yolo-ce/runs/sota_urpc_torch201_20261102_210459",
+    "--mode",
+    "train"
+  ],
+  "epochs_completed": 0,
+  "latest_epoch": null,
+  "returncode": -15,
+  "error": "RuntimeError('yolov8n train exited -15')"
+}

@@ -1,0 +1,30 @@
+{
+  "DUO_811": {
+    "train": {
+      "images": 6226,
+      "labels": 6226
+    },
+    "val": {
+      "images": 778,
+      "labels": 778
+    },
+    "test": {
+      "images": 778,
+      "labels": 778
+    }
+  },
+  "urpc2021_nonempty_balanced_811": {
+    "train": {
+      "images": 5982,
+      "labels": 5982
+    },
+    "val": {
+      "images": 748,
+      "labels": 748
+    },
+    "test": {
+      "images": 748,
+      "labels": 748
+    }
+  }
+}

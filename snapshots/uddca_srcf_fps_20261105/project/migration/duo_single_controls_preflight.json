@@ -1,0 +1,36 @@
+{
+  "python": "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python",
+  "torch": "2.0.1+cu117",
+  "source": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/__init__.py",
+  "controls": {
+    "srcf_only": {
+      "yaml": "yolo11n-srcf-p5p4-only.yaml",
+      "sha256": "2e663c2a681d98f20de01417a4fbd555b63a68d568ef027f0501854b9d68864f",
+      "head_changes": [
+        1
+      ],
+      "prediction_shape": [
+        1,
+        8,
+        8400
+      ],
+      "fps_enabled": false,
+      "parameters": 2603037,
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/train_expsrcf_only.py"
+    },
+    "fps_only": {
+      "yaml": "yolo11n-fps-only.yaml",
+      "sha256": "0f06fb82d0d466bddc26727dc105bc9b03318234ad060c9cddb127d03959f5ad",
+      "head_changes": [],
+      "prediction_shape": [
+        1,
+        8,
+        8400
+      ],
+      "fps_enabled": true,
+      "parameters": 2590620,
+      "entry": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_entries/train_expfps_only.py"
+    }
+  },
+  "status": "passed"
+}

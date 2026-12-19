@@ -1,0 +1,79 @@
+{
+  "status": "completed",
+  "pid": 43451,
+  "environment_python": "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python",
+  "scope": "DUO SRCF exp109 only; fixed architecture, data, seed42 and original hyperparameters",
+  "reference_test_mAP50_95": 0.6865680267211569,
+  "automatic_environment_search": false,
+  "previous_attempt": {
+    "status": "failed",
+    "pid": 43421,
+    "environment_python": "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python",
+    "scope": "DUO SRCF exp109 only; fixed architecture, data, seed42 and original hyperparameters",
+    "reference_test_mAP50_95": 0.6865680267211569,
+    "automatic_environment_search": false,
+    "previous_attempt": {
+      "status": "failed",
+      "pid": 43377,
+      "environment_python": "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python",
+      "scope": "DUO SRCF exp109 only; fixed architecture, data, seed42 and original hyperparameters",
+      "reference_test_mAP50_95": 0.6865680267211569,
+      "automatic_environment_search": false,
+      "previous_attempt": {
+        "status": "failed",
+        "pid": 43174,
+        "environment_python": "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python",
+        "scope": "DUO SRCF exp109 only; fixed architecture, data, seed42 and original hyperparameters",
+        "reference_test_mAP50_95": 0.6865680267211569,
+        "automatic_environment_search": false,
+        "stage": "preflight",
+        "updated": "2026-10-30 21:19:20",
+        "downloaded_wheels": 13,
+        "downloaded_megabytes": 2092.2,
+        "child_pid": 43345,
+        "log": "/root/autodl-tmp/underwater/yolo-ce/migration/env_torch201_preflight.log",
+        "error": "AssertionError(('preflight', 1))"
+      },
+      "stage": "preflight",
+      "updated": "2026-10-30 21:20:29",
+      "child_pid": 43385,
+      "log": "/root/autodl-tmp/underwater/yolo-ce/migration/env_torch201_preflight.log",
+      "error": "AssertionError(('preflight', 1))"
+    },
+    "stage": "pip_alignment",
+    "updated": "2026-10-30 21:21:33",
+    "child_pid": 43422,
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/env_torch201_pip_alignment.log",
+    "error": "AssertionError(('pip_alignment', 2))"
+  },
+  "stage": "completed",
+  "updated": "2026-10-31 00:20:58",
+  "child_pid": 43554,
+  "log": "/root/autodl-tmp/underwater/yolo-ce/migration/env_torch201_training_queue.log",
+  "preflight_passed": true,
+  "changed_packages": {
+    "torch": {
+      "original": "1.13.1+cu117",
+      "new": "2.0.1"
+    },
+    "torchaudio": {
+      "original": "0.13.1+cu117",
+      "new": "2.0.2"
+    },
+    "torchvision": {
+      "original": "0.14.1+cu117",
+      "new": "0.15.2"
+    }
+  },
+  "effective_determinism": {
+    "algorithms_enabled": true,
+    "warn_only": true,
+    "cudnn_deterministic": true,
+    "cublas_workspace": ":4096:8",
+    "note": "Unmodified project enables these for torch>=2.0 with original deterministic=True; torch1.13 skipped that branch."
+  },
+  "observed_test_mAP50_95": 0.6796336324759675,
+  "delta_from_original": -0.006934394245189379,
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_20261030_212314",
+  "result_file": "/root/autodl-tmp/underwater/yolo-ce/reports/paper_test_results/raw/torch201_exp109_20261030_212314.json"
+}

@@ -1,0 +1,12 @@
+path: D:/yolo-ce/datasets/urpc2021_nonoverlap_duo_2021_811
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: holothurian
+  1: echinus
+  2: scallop
+  3: starfish
+
+nc: 4

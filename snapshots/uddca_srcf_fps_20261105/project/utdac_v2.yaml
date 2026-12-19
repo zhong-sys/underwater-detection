@@ -1,0 +1,12 @@
+path: D:/UTDAC2020_refined_yolo_811_v2
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: holothurian
+  1: echinus
+  2: scallop
+  3: starfish
+
+nc: 4

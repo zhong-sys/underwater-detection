@@ -1,0 +1,20 @@
+{
+  "paper": "https://doi.org/10.1609/aaai.v36i2.20072",
+  "paper_page": "https://ojs.aaai.org/index.php/AAAI/article/view/20072",
+  "repository": "https://github.com/wenyyu/Image-Adaptive-YOLO",
+  "commit": "c013a46914aaca5218afcd41becf349a35b3bd4b",
+  "reviewed_files": [
+    "core/yolov3.py",
+    "filters.py",
+    "util_filters.py",
+    "README.md"
+  ],
+  "scope": "User-specified underwater adaptation inspired by CNN-PP plus differentiable global photometric processing, not a full reproduction.",
+  "differences": [
+    "128x128 user-specified predictor architecture",
+    "five outputs, zero last Linear, relative log-channel gains centered across three parameters",
+    "user-specified clamp_min and exact-zero handling in gamma",
+    "user-specified luminance denominator clamp_min, rather than original luminance+epsilon",
+    "no synthetic fog/low-light augmentation or extra losses"
+  ]
+}

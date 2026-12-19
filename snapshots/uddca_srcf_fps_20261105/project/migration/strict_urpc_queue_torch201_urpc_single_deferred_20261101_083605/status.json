@@ -1,0 +1,46 @@
+{
+  "status": "completed",
+  "scope": "Selected URPC experiments only",
+  "queue_pid": 119605,
+  "child_pid": 131002,
+  "training_seed": 42,
+  "current": {
+    "experiment": "urpc_fps_only",
+    "role": "fps_only",
+    "kind": "paper_test",
+    "entry": "/root/autodl-tmp/underwater/yolo-ce/tools/evaluate_paper_test.py",
+    "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_urpc_torch201_urpc_single_deferred_20261101_083605/urpc_fps_only",
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_urpc_queue_torch201_urpc_single_deferred_20261101_083605/paper_test_expurpc_fps_only.log",
+    "eval_name": "torch201_urpc_single_deferred_expurpc_fps_only_20261101_083605"
+  },
+  "completed": [
+    "urpc_srcf_only",
+    "urpc_fps_only"
+  ],
+  "completed_tests": [
+    {
+      "experiment": "urpc_srcf_only",
+      "kind": "test"
+    },
+    {
+      "experiment": "urpc_srcf_only",
+      "kind": "paper_test"
+    },
+    {
+      "experiment": "urpc_fps_only",
+      "kind": "test"
+    },
+    {
+      "experiment": "urpc_fps_only",
+      "kind": "paper_test"
+    }
+  ],
+  "total": 2,
+  "epochs_completed": 0,
+  "latest_epoch": null,
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_urpc_torch201_urpc_single_deferred_20261101_083605",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_urpc_queue_torch201_urpc_single_deferred_20261101_083605",
+  "python_executable": "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python3.9",
+  "updated": "2026-11-01 13:04:52",
+  "returncode": 0
+}

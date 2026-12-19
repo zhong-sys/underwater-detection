@@ -1,0 +1,12 @@
+path: /root/autodl-tmp/underwater/datasets/urpc2021_nonempty_balanced_811
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: holothurian
+  1: echinus
+  2: scallop
+  3: starfish
+
+nc: 4

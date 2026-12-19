@@ -1,0 +1,22 @@
+{
+  "excluded": {
+    "torch": "Use the existing AutoDL installation.",
+    "torchvision": "Use the existing AutoDL installation.",
+    "torchaudio": "Unused by the selected detection models; tied to the torch/CUDA ABI.",
+    "ultralytics": "Use the archived local ultralytics source, including custom modules.",
+    "mmcv-full": "No imports in the local ultralytics source; compiled CUDA extension is ABI-specific.",
+    "thop": "Avoid overwriting the shared thop namespace; retain ultralytics-thop instead.",
+    "pip": "Installer tooling, not a project runtime dependency.",
+    "setuptools": "Installer tooling, not a project runtime dependency.",
+    "wheel": "Installer tooling, not a project runtime dependency."
+  },
+  "changed": {
+    "opencv-python": {
+      "original": "4.13.0.92",
+      "linux": "4.11.0.86",
+      "reason": "Installed 4.13 metadata requires numpy>=2 on Python>=3.9, conflicting with installed numpy==1.26.4.",
+      "source": "https://pypi.org/pypi/opencv-python/4.11.0.86/json"
+    }
+  },
+  "validation": "Inspected local package metadata; no installation or Linux execution performed."
+}

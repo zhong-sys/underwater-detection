@@ -1,0 +1,9 @@
+{
+  "pid": 279468,
+  "updated": "2026-11-04 13:54:19",
+  "status": "stopped",
+  "queue_pid": 279364,
+  "queue_status": "running",
+  "directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_positions_queue_20261103_234651",
+  "recovery_attempts": {}
+}

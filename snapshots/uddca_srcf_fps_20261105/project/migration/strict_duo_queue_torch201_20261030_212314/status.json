@@ -1,0 +1,36 @@
+{
+  "status": "completed",
+  "scope": "DUO non-baseline only",
+  "queue_pid": 43554,
+  "child_pid": 49827,
+  "current": {
+    "experiment": 109,
+    "role": "srcf",
+    "kind": "paper_test",
+    "entry": "/root/autodl-tmp/underwater/yolo-ce/tools/evaluate_paper_test.py",
+    "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_20261030_212314/exp109_duo_srcf",
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_20261030_212314/paper_test_exp109.log",
+    "eval_name": "torch201_exp109_20261030_212314"
+  },
+  "completed": [
+    109
+  ],
+  "completed_tests": [
+    {
+      "experiment": 109,
+      "kind": "test"
+    },
+    {
+      "experiment": 109,
+      "kind": "paper_test"
+    }
+  ],
+  "total": 1,
+  "epochs_completed": 0,
+  "latest_epoch": null,
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/strict_duo_torch201_20261030_212314",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/strict_duo_queue_torch201_20261030_212314",
+  "python_executable": "/root/autodl-tmp/underwater/envs/ducnet_torch201/bin/python3.9",
+  "updated": "2026-10-31 00:20:55",
+  "returncode": 0
+}

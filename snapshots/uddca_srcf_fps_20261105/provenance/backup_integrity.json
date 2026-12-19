@@ -1,0 +1,32 @@
+{
+  "status": "passed",
+  "started": "2026-11-22 18:27:51",
+  "completed": "2026-11-22 18:29:47",
+  "weights": {
+    "total": 50,
+    "all_previously_tested_paths_present": true,
+    "missing": [],
+    "with_args": 48,
+    "with_results_csv": 48,
+    "faster_rcnn": 2
+  },
+  "project": {
+    "status": "all_file_hashes_passed",
+    "members": 6398,
+    "files": 5516,
+    "logical_bytes": 2768323895
+  },
+  "test_record_coverage": {
+    "raw_metrics_jsons": 45,
+    "weights_with_test_json": 45,
+    "weights_without_matched_test_json": [
+      "runs/autodl_retrain_20261030_105843/urpc_baseline_seed42/weights/best.pt",
+      "runs/sota_duo_all_combo_torch201_20261104_133352/uddca_all_srcf/weights/best.pt",
+      "runs/sota_duo_positions_torch201_20261103_234651/srcf_p4p3/weights/best.pt",
+      "runs/strict_duo_20261030_204439/exp97_duo_uddca/weights/best.pt",
+      "runs/strict_duo_20261030_205625/exp109_duo_srcf/weights/best.pt"
+    ],
+    "note": "Missing matched test JSON for historical trial runs does not imply missing backup files; no new evaluation was run."
+  },
+  "metadata_caution": "Original evaluate_paper_test.py assigns trained_epochs from train_args.epochs (planned maximum), not the actual completed epochs. Use archived results.csv for the recorded training length. Fewer than planned epochs may be early stopping or interruption; inspect logs before classifying."
+}

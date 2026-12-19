@@ -1,0 +1,9 @@
+{
+  "status": "superseded_by_recovered_urpc_queue",
+  "stage": "urpc_remaining",
+  "pid": 199759,
+  "updated": "2026-11-03 03:02:21",
+  "recovery_queue_pid": 211888,
+  "reason": "Fixed absent test summary when no experiments had completed",
+  "recovered_at": "2026-11-03 08:59:36"
+}

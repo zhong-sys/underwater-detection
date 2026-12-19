@@ -1,0 +1,13 @@
+{
+  "original_runs": {
+    "yolov8n": "ultralytics/runs/detect/runs/train/baseline_exp_25-221",
+    "yolov10n": "ultralytics/runs/detect/runs/train/baseline_exp_25-220",
+    "yolo_ce": "runs/sota_baselines/urpc_yolo_ce_seed42_20261009",
+    "ducnet": "baselines/duo_sota/ducnet_official/runs/urpc2021/ducnet_urpc2021_balanced811_seed42",
+    "feb_yolo": "baselines/duo_sota/feb_yolo/runs/urpc2021/feb_yolo_urpc2021_balanced811_seed42",
+    "rtdetr_l": "runs/sota_baselines/urpc_rtdetr_l_coco_seed42_640_nomosaic_workers0_20261008"
+  },
+  "dataset": "urpc2021_nonempty_balanced_811",
+  "seed": 42,
+  "comparison_target": "URPC UDDCA+SRCF+FPS; test AP50=0.8331142034671456, mAP50-95=0.49559044232980626"
+}

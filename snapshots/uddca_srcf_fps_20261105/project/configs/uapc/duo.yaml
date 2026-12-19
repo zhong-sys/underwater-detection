@@ -1,0 +1,9 @@
+dataset: duo
+baseline_recipe: ultralytics/runs/detect/runs/train/baseline_exp_25-109/args.yaml
+baseline_checkpoint: ultralytics/runs/detect/runs/train/baseline_exp_25-109/weights/best.pt
+baseline_test_record: reports/paper_test_results/raw/duo_exp109_seed42_recttrue.json
+model_a: yolo11n-uddca-srcf-p5p4-only.yaml
+model_b: configs/uapc/yolo11n-uddca-srcf-uapc.yaml
+project: runs/uapc_work3
+name_a: duo_baseline_seed42
+name_b: duo_uapc_seed42

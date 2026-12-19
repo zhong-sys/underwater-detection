@@ -1,0 +1,50 @@
+{
+  "status": "failed",
+  "queue_pid": 165899,
+  "completed": [
+    "yolov8n",
+    "yolov10n",
+    "yolo_ce",
+    "ducnet",
+    "feb_yolo",
+    "rtdetr_l"
+  ],
+  "completed_tests": [
+    "yolov8n",
+    "yolov10n",
+    "yolo_ce",
+    "ducnet",
+    "feb_yolo",
+    "rtdetr_l"
+  ],
+  "project": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_torch201_20261101_100348",
+  "queue_directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_queue_20261101_100348",
+  "scope": "DUO seven historical comparators",
+  "total": 7,
+  "child_pid": 197303,
+  "current": {
+    "experiment": "faster_rcnn",
+    "role": "faster_rcnn",
+    "kind": "loader_benchmark",
+    "run_dir": "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_torch201_20261101_100348/faster_rcnn",
+    "log": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_queue_20261101_100348/faster_rcnn_loader_benchmark_retry_20261102_082502.log"
+  },
+  "training_seed": 42,
+  "command": [
+    "/root/autodl-tmp/underwater/envs/mmdet_torch201/bin/python",
+    "-B",
+    "-u",
+    "/root/autodl-tmp/underwater/yolo-ce/migration/sota_entry.py",
+    "--model",
+    "faster_rcnn",
+    "--project",
+    "/root/autodl-tmp/underwater/yolo-ce/runs/sota_duo_torch201_20261101_100348",
+    "--mode",
+    "benchmark"
+  ],
+  "epochs_completed": 0,
+  "latest_epoch": null,
+  "returncode": 1,
+  "updated": "2026-11-03 00:45:51",
+  "error": "RuntimeError('faster_rcnn loader_benchmark exited 1')"
+}

@@ -1,0 +1,74 @@
+[
+  {
+    "archive_path": "yolo-ce/ultralytics/nn/modules/uddca.py",
+    "bytes": 5374,
+    "sha256": "9203c8bd5684176803bb04cedfda3fd220ee6199bf12adfda9aced52d4f7a2e1",
+    "kind": "existing_code"
+  },
+  {
+    "archive_path": "yolo-ce/ultralytics/nn/modules/__init__.py",
+    "bytes": 6197,
+    "sha256": "e4fb0ffb62c6977b1969c722bcdbeb7d693399ebc793fdd58f9a0d172a2b83df",
+    "kind": "existing_code"
+  },
+  {
+    "archive_path": "yolo-ce/ultralytics/nn/tasks.py",
+    "bytes": 92595,
+    "sha256": "c4d6128c7a1beb1c0488859eaef8181d80b5e0c7de5c5417d8157c4afdc72555",
+    "kind": "existing_code"
+  },
+  {
+    "archive_path": "yolo-ce/yolo11n-uddcaconv.yaml",
+    "bytes": 1363,
+    "sha256": "20298a596ad113a06d2134be9b4e6e7bc0f5a46fbc6de76948f66aec8712ac1b",
+    "kind": "existing_code"
+  },
+  {
+    "archive_path": "yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-97/args.yaml",
+    "bytes": 1757,
+    "sha256": "53bc4f87cab5643801c0c7058e264808c219c98ac74cacaf4883c9c5fe2c6e32",
+    "kind": "experiment_record"
+  },
+  {
+    "archive_path": "yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-97/results.csv",
+    "bytes": 31112,
+    "sha256": "de52605d991378a1805c487ff7dc2698791eb3dbf82ece45b8f34522a411a77d",
+    "kind": "experiment_record"
+  },
+  {
+    "archive_path": "yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-97/weights/best.pt",
+    "bytes": 5594256,
+    "sha256": "597979b3a76aac44095fc1da9ba05bd121fcc50e5b1a2f86977fd25bdcd2f499",
+    "kind": "experiment_record"
+  },
+  {
+    "archive_path": "yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-97/weights/last.pt",
+    "bytes": 5594256,
+    "sha256": "11185f45842c6bf9d64ca1104f3d18d9e2b41fade7dbb6a4350fe655bd8c1cfb",
+    "kind": "experiment_record"
+  },
+  {
+    "archive_path": "yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-149/args.yaml",
+    "bytes": 1786,
+    "sha256": "fbe9116e8a5b8328fcd6f188274d78d24b2242b28f39216bc8aa960b8b6847fa",
+    "kind": "experiment_record"
+  },
+  {
+    "archive_path": "yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-149/results.csv",
+    "bytes": 25419,
+    "sha256": "fd2323b3f2216ee4cf70dbfe15792a53caaef37843eb2843e79246b4269eee33",
+    "kind": "experiment_record"
+  },
+  {
+    "archive_path": "yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-149/weights/best.pt",
+    "bytes": 5588112,
+    "sha256": "7c7825b1f57d267d3d5c1733c13ec552cdb40824847f4ce268717920f94258e7",
+    "kind": "experiment_record"
+  },
+  {
+    "archive_path": "yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-149/weights/last.pt",
+    "bytes": 5588112,
+    "sha256": "c74a2ffd8af9bc555cc6aade60d1ca2d5cf7ffd945dc384582a2b4cd23e5c99b",
+    "kind": "experiment_record"
+  }
+]

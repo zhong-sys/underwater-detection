@@ -1,0 +1,9 @@
+{
+  "pid": 301565,
+  "updated": "2026-11-05 04:40:13",
+  "status": "finished",
+  "queue_pid": 301395,
+  "queue_status": "completed",
+  "directory": "/root/autodl-tmp/underwater/yolo-ce/migration/sota_duo_all_combo_queue_20261104_133352",
+  "recovery_attempts": {}
+}

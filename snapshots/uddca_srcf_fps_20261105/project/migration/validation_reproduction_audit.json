@@ -1,0 +1,69 @@
+{
+  "status": "completed",
+  "training_started": false,
+  "torch": "1.13.1+cu117",
+  "source": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/__init__.py",
+  "split": "val",
+  "half": true,
+  "imgsz": 640,
+  "batch": 32,
+  "rect": true,
+  "conf": 0.001,
+  "iou": 0.7,
+  "results": [
+    {
+      "experiment": 109,
+      "checkpoint_kind": "original",
+      "checkpoint": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-109/weights/best.pt",
+      "AP50": 0.858316551722037,
+      "mAP50_95": 0.6567978284776845,
+      "per_class_AP": [
+        0.6335737451925513,
+        0.7463822696237233,
+        0.5011439199677941,
+        0.7460913791266701
+      ]
+    },
+    {
+      "experiment": 109,
+      "checkpoint_kind": "autodl",
+      "checkpoint": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_054159/duo_uddca_srcf_seed42/weights/best.pt",
+      "AP50": 0.8487068090422899,
+      "mAP50_95": 0.6478844352877381,
+      "per_class_AP": [
+        0.6214830958717871,
+        0.7501414336199898,
+        0.4777140699386978,
+        0.7421991417204775
+      ]
+    },
+    {
+      "experiment": 126,
+      "checkpoint_kind": "original",
+      "checkpoint": "/root/autodl-tmp/underwater/yolo-ce/ultralytics/runs/detect/runs/train/baseline_exp_25-126/weights/best.pt",
+      "AP50": 0.8572347292421476,
+      "mAP50_95": 0.6581704850390765,
+      "per_class_AP": [
+        0.6370556955836714,
+        0.7474362393252239,
+        0.4955435412266236,
+        0.7526464640207872
+      ]
+    },
+    {
+      "experiment": 126,
+      "checkpoint_kind": "autodl",
+      "checkpoint": "/root/autodl-tmp/underwater/yolo-ce/runs/autodl_retrain_20261030_105843/duo_uddca_srcf_fps_seed42/weights/best.pt",
+      "AP50": 0.8517262791819169,
+      "mAP50_95": 0.654603858524214,
+      "per_class_AP": [
+        0.6328657766798415,
+        0.7466026196371555,
+        0.49625823272946956,
+        0.7426888050503899
+      ]
+    }
+  ],
+  "output_directory": "/root/autodl-tmp/underwater/yolo-ce/reports/validation_reproduction_audit_20261030_193930",
+  "current": "126_autodl"
+}
